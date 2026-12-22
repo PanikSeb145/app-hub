@@ -65,6 +65,13 @@ werden entsprechend markiert. Verbindungen (`connections`) werden nur über
 APKs in Downloads aktualisiert oder gestartet. Die eigene Hub-Version liest
 der Hub auf Android über `getVersion()`.
 
+Für private Verbindungs-Repos kann sich der Hub per GitHub-Gerätecode-Flow
+anmelden (`apps/hub/src-tauri/src/github.rs`). Das Token bleibt in den
+App-Daten und wird nur serverseitig in Rust für GitHub-API-Aufrufe genutzt.
+Der Hub ermittelt die neueste APK aus Release-Assets, CI-Artefakten oder dem
+Repo und lädt sie nach Downloads; die Installation läuft danach wie bei jeder
+anderen APK in Downloads über den System-Installer.
+
 ## Sicherheit
 
 - SHA-256 wird in Rust über die tatsächlich geladenen Bytes berechnet.
