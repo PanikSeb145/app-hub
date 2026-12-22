@@ -1,7 +1,10 @@
 # Android
 
 Status: APK-Build und Signing sind in der CI eingerichtet (`.github/workflows/android.yml`).
-Ein Test auf Gerät oder Emulator steht noch aus. Siehe Issue #1.
+Der Emulator-Smoke-Test (`.github/workflows/android-smoke.yml`) läuft durch:
+Start, Manifest, Downloads-Scan, Installation, Update, Starten einer Verbindung
+und Hub-Installer wurden automatisiert geprüft. Ein Test auf dem Galaxy A54
+steht noch aus. Siehe Issue #1.
 
 ## Voraussetzungen (lokal)
 
@@ -62,9 +65,14 @@ Der CI-Job schreibt daraus `gen/android/keystore.properties` und patcht
   an dasselbe Release hängt.
 - `.github/workflows/android-smoke.yml`: manueller Smoke-Test auf einem
   Android-Emulator (`workflow_dispatch`). Baut eine `x86_64`-APK, installiert
-  sie, startet den Hub, prüft den Prozess und legt Screenshots, UI-Dump und
-  Logcat als Artifact ab. Zusätzlich werden Test-APKs nach `Downloads`
-  geschoben, um die APK-Erkennung zu prüfen.
+  sie, startet den Hub und legt Screenshots, UI-Dumps und Logcat als Artifact
+  ab. Das Skript (`.github/scripts/android-smoke.sh`) schiebt Test-APKs nach
+  `Downloads` und prüft automatisiert:
+  - Downloads-Scan und Anzeige der Verbindungen,
+  - Installation der Fitness-App 1.5 über den System-Installer,
+  - Update auf 1.6 nur, weil die neue APK in Downloads liegt,
+  - Starten der installierten Fitness-App,
+  - Installer-Dialog für ein Hub-Update aus Downloads.
 
 Vor dem Signieren (und im Smoke-Test) kopiert `scripts/android-patch.mjs` die
 Kotlin-Brücke ins generierte Android-Projekt und ergänzt die nötigen
@@ -127,13 +135,51 @@ ergänzt außerdem die Manifest-Berechtigungen `MANAGE_EXTERNAL_STORAGE`,
 FileProvider des Tauri-Projekts (`<applicationId>.fileprovider`) als
 `content://`-URI.
 
+## GitHub-Anmeldung (private Repos)
+
+Im Abschnitt „Verbindungen“ kann man sich per GitHub-Gerätecode-Flow
+(OAuth Device Flow) anmelden. Der Hub braucht dafür nur den Scope `repo`, also
+Zugriff auf die eigenen (auch privaten) Repositories:
+
+1. „Mit GitHub anmelden“ antippen. Der Hub zeigt einen Code wie `ABCD-1234`
+   und öffnet `https://github.com/login/device` im Browser.
+2. Code auf GitHub eingeben, Anmeldung bestätigen und zum Hub zurückkehren.
+3. Der Hub fragt den Status automatisch ab und zeigt danach `@Benutzername`.
+
+Danach ermittelt der Hub pro Verbindung die neueste passende APK:
+
+- zuerst ein `.apk`-Asset im neuesten GitHub-Release,
+- sonst ein nicht abgelaufenes CI-Artefakt mit „apk“ im Namen (z. B.
+  `fitness-app-debug-apk` bei `fitness-app`),
+- sonst eine im Repo eingecheckte `.apk` (z. B. `Opencode-Dashboard.apk`).
+
+„APK von GitHub laden“ lädt die Datei nach `Downloads` (auf dem Desktop in den
+Downloads-Ordner). Auf Android erscheint „Installieren“ bzw. „Aktualisieren“
+danach nur, wenn die neue APK auch wirklich neuer als die installierte Version
+ist. Die Installation bestätigt weiterhin der System-Installer.
+
+Das Zugriffstoken wird nur in den App-Daten (`github-auth.json`) gespeichert
+und nie an das Frontend oder in Logs weitergegeben. „Abmelden“ löscht es.
+Implementiert in `apps/hub/src-tauri/src/github.rs` und `apps/hub/src/App.tsx`.
+
+Für den Device Flow ist keine eigene OAuth-App nötig: Standardmäßig nutzt der
+Hub die öffentliche Client-ID der GitHub CLI (`178c6fc778ccc68e1d6a`,
+Gerätecode-Flow mit Scope `repo`). Wer eine eigene GitHub-OAuth-App anlegen
+möchte, kann deren Client-ID beim Build über `VITE_GITHUB_CLIENT_ID` setzen;
+ein Client-Secret wird nicht gebraucht.
+
 ## Grenzen
 
 - Der Hub braucht auf Android „Alle Dateien“-Zugriff (für `Downloads`) und die
   Erlaubnis für Installationen aus unbekannten Quellen; beides führt der Hub
   über Buttons in die System-Einstellungen.
 - Der Scan liest nur den öffentlichen Downloads-Ordner, keine anderen Ordner.
-- Keine Fortschrittsanzeige, den Download der APK übernimmt der Browser.
+- Keine Fortschrittsanzeige, den Download der APK übernimmt der Browser bzw.
+  beim GitHub-Download der Hub selbst (ohne Fortschrittsbalken).
+- Die GitHub-Anmeldung wird im Emulator-Smoke-Test nicht bis zur Autorisierung
+  durchgespielt (dafür ist ein echter GitHub-Account nötig); der Gerätecode-Flow
+  und die APK-Downloads sind für das Galaxy A54 dokumentiert und manuell zu
+  testen.
 - Die CI baut nur `aarch64` (deckt moderne Geräte ab). Weitere ABIs bei Bedarf
   über `--target` ergänzen.
 - SHA-256 prüft der Hub nur auf dem Desktop; auf Android prüft der

@@ -237,3 +237,22 @@ body {
   color: var(--text);
   font-size: 12px;
 }
+
+.github-auth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0c0e13;
+}
+
+.device-code {
+  font-family: Consolas, monospace;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}

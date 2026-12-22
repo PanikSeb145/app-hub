@@ -51,6 +51,11 @@ fitness-app und Android-Dashboard). Auf Android scannt der Hub den Ordner
 Downloads nach passenden APKs und aktualisiert oder startet die Apps nur auf
 Basis dieser gefundenen APK; auf dem Desktop bleiben es reine Repo-Links.
 
+Für private Repos kann man sich im Hub per GitHub-Gerätecode anmelden (Scope
+`repo`). Danach findet der Hub die neueste APK in Releases, CI-Artefakten oder
+im Repo und lädt sie auf Knopfdruck nach Downloads. Details stehen in
+[docs/ANDROID.md](docs/ANDROID.md#github-anmeldung-private-repos).
+
 ## Struktur
 
     apps/

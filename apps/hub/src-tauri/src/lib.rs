@@ -1,4 +1,5 @@
 mod apk_downloads;
+mod github;
 
 use std::fs;
 use std::path::PathBuf;
@@ -175,7 +176,13 @@ pub fn run() {
             apk_downloads::get_android_installed_version,
             apk_downloads::install_downloaded_apk,
             apk_downloads::launch_android_app,
-            apk_downloads::open_android_settings
+            apk_downloads::open_android_settings,
+            github::github_start_device_login,
+            github::github_poll_device_login,
+            github::github_auth_status,
+            github::github_logout,
+            github::github_resolve_connection_apk,
+            github::github_download_connection_apk
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Start der Tauri-App");

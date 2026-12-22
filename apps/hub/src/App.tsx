@@ -2,19 +2,37 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AppEntry, Connection, UpdateCandidate } from "@app-hub/updater-core";
 import { checkForUpdates, compareVersions, fetchManifest, isNewer } from "@app-hub/updater-core";
 import { Badge, Button, Card } from "@app-hub/ui";
-import { CHANNEL_KEY, DEFAULT_MANIFEST_URL, MANIFEST_URL_KEY } from "./config";
 import {
+  CHANNEL_KEY,
+  DEFAULT_MANIFEST_URL,
+  GITHUB_OAUTH_CLIENT_ID,
+  MANIFEST_URL_KEY,
+} from "./config";
+import {
+  downloadGitHubConnectionApk,
   getAndroidInstalledVersion,
+  getGitHubAuthStatus,
   installDownloadedApk,
   isAndroid,
   isTauri,
   launchAndroidApp,
+  logoutGitHub,
   openAndroidSettings,
   openExternal,
   platform,
+  pollGitHubDeviceLogin,
+  resolveGitHubConnectionApk,
   scanApkDownloads,
+  startGitHubDeviceLogin,
 } from "./platform";
-import type { AndroidInstalledVersion, AndroidScanResult, DownloadedApk } from "./platform";
+import type {
+  AndroidInstalledVersion,
+  AndroidScanResult,
+  DownloadedApk,
+  GitHubApkSource,
+  GitHubAuthStatus,
+  GitHubDeviceLogin,
+} from "./platform";
 
 type Channel = "stable" | "beta";
 
@@ -39,6 +57,10 @@ export function App() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [progress, setProgress] = useState<Record<string, number | null>>({});
   const [log, setLog] = useState<string[]>([]);
+  const [githubAuth, setGithubAuth] = useState<GitHubAuthStatus | null>(null);
+  const [githubDevice, setGithubDevice] = useState<GitHubDeviceLogin | null>(null);
+  const [githubApks, setGithubApks] = useState<Record<string, GitHubApkSource | null>>({});
+  const [githubStarting, setGithubStarting] = useState(false);
 
   const appendLog = useCallback((line: string) => {
     const stamp = new Date().toLocaleTimeString();
@@ -77,6 +99,47 @@ export function App() {
     [appendLog],
   );
 
+  const refreshGitHub = useCallback(
+    async (list: Connection[]) => {
+      if (!isTauri) {
+        setGithubAuth({ loggedIn: false, login: "", name: null, avatarUrl: null });
+        setGithubApks({});
+        return;
+      }
+      try {
+        const auth = await getGitHubAuthStatus();
+        setGithubAuth(auth);
+        if (!auth.loggedIn) {
+          setGithubApks({});
+          return;
+        }
+        const entries = await Promise.all(
+          list.map(async (item) => {
+            try {
+              const source = await resolveGitHubConnectionApk(item.repoUrl);
+              return [item.id, source] as const;
+            } catch (error) {
+              appendLog(
+                "GitHub (" +
+                  item.name +
+                  "): " +
+                  (error instanceof Error ? error.message : String(error)),
+              );
+              return [item.id, null] as const;
+            }
+          }),
+        );
+        setGithubApks(Object.fromEntries(entries) as Record<string, GitHubApkSource | null>);
+      } catch (error) {
+        appendLog(
+          "GitHub-Status fehlgeschlagen: " +
+            (error instanceof Error ? error.message : String(error)),
+        );
+      }
+    },
+    [appendLog],
+  );
+
   const refresh = useCallback(async () => {
     try {
       appendLog("Prüfe Manifest: " + manifestUrl);
@@ -88,10 +151,11 @@ export function App() {
       setConnections(manifest.connections);
       appendLog("Manifest geladen: " + manifest.apps.length + " Apps.");
       await refreshAndroid(manifest.connections);
+      await refreshGitHub(manifest.connections);
     } catch (error) {
       appendLog("Fehler: " + (error instanceof Error ? error.message : String(error)));
     }
-  }, [appendLog, channel, manifestUrl, refreshAndroid]);
+  }, [appendLog, channel, manifestUrl, refreshAndroid, refreshGitHub]);
 
   useEffect(() => {
     void refresh();
@@ -122,6 +186,71 @@ export function App() {
       window.removeEventListener("focus", onVisible);
     };
   }, [refresh]);
+
+  // GitHub-Gerätecode-Flow (OAuth Device Flow): solange ein Code aktiv ist,
+  // fragt der Hub regelmäßig nach, ob die Anmeldung bestätigt wurde.
+  useEffect(() => {
+    if (!githubDevice) {
+      return;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+    const intervalMs = Math.max(5, githubDevice.interval) * 1000 + 500;
+    const timeout = window.setTimeout(() => {
+      if (cancelled) {
+        return;
+      }
+      setGithubDevice(null);
+      appendLog("GitHub-Code abgelaufen – bitte neu starten.");
+    }, (githubDevice.expiresIn + 30) * 1000);
+    const poll = async () => {
+      if (cancelled) {
+        return;
+      }
+      try {
+        const result = await pollGitHubDeviceLogin(
+          GITHUB_OAUTH_CLIENT_ID,
+          githubDevice.deviceCode,
+        );
+        if (cancelled) {
+          return;
+        }
+        if (result.status === "authorized" && result.auth) {
+          window.clearTimeout(timeout);
+          setGithubDevice(null);
+          setGithubAuth(result.auth);
+          appendLog("Mit GitHub angemeldet als @" + result.auth.login + ".");
+          await refresh();
+          return;
+        }
+        if (result.status === "slow_down") {
+          window.clearTimeout(timeout);
+          setGithubDevice((current) =>
+            current ? { ...current, interval: current.interval + 5 } : current,
+          );
+          return;
+        }
+        timer = window.setTimeout(() => void poll(), intervalMs);
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+        window.clearTimeout(timeout);
+        setGithubDevice(null);
+        appendLog(
+          "GitHub-Anmeldung: " + (error instanceof Error ? error.message : String(error)),
+        );
+      }
+    };
+    timer = window.setTimeout(() => void poll(), intervalMs);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [githubDevice, appendLog, refresh]);
 
   const updatable = useMemo(
     () =>
@@ -219,6 +348,82 @@ export function App() {
         "Einstellungen konnten nicht geöffnet werden: " +
           (error instanceof Error ? error.message : String(error)),
       );
+    }
+  }
+
+  async function startGitHubLogin() {
+    setGithubStarting(true);
+    try {
+      const device = await startGitHubDeviceLogin(GITHUB_OAUTH_CLIENT_ID);
+      setGithubDevice(device);
+      appendLog(
+        "GitHub-Code " + device.userCode + " auf " + device.verificationUri + " eingeben.",
+      );
+      try {
+        await openExternal(device.verificationUri);
+      } catch (error) {
+        appendLog(
+          "GitHub-Seite konnte nicht geöffnet werden: " +
+            (error instanceof Error ? error.message : String(error)),
+        );
+      }
+    } catch (error) {
+      appendLog(
+        "GitHub-Anmeldung: " + (error instanceof Error ? error.message : String(error)),
+      );
+    } finally {
+      setGithubStarting(false);
+    }
+  }
+
+  async function openGitHubDevicePage() {
+    if (!githubDevice) {
+      return;
+    }
+    try {
+      await openExternal(githubDevice.verificationUri);
+    } catch (error) {
+      appendLog(
+        "GitHub-Seite konnte nicht geöffnet werden: " +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
+  }
+
+  async function logoutFromGitHub() {
+    try {
+      const auth = await logoutGitHub();
+      setGithubAuth(auth);
+      setGithubApks({});
+      setGithubDevice(null);
+      appendLog("Von GitHub abgemeldet.");
+    } catch (error) {
+      appendLog(
+        "Abmelden fehlgeschlagen: " + (error instanceof Error ? error.message : String(error)),
+      );
+    }
+  }
+
+  async function downloadFromGitHub(connection: Connection) {
+    setBusyId("github:" + connection.id);
+    try {
+      appendLog("Lade APK von GitHub: " + connection.name + " ...");
+      const result = await downloadGitHubConnectionApk(connection.repoUrl);
+      appendLog(
+        "APK gespeichert: " +
+          result.fileName +
+          " (" +
+          (result.size / (1024 * 1024)).toFixed(1) +
+          " MB) in Downloads.",
+      );
+      await refresh();
+    } catch (error) {
+      appendLog(
+        "GitHub-Download fehlgeschlagen: " +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -344,12 +549,61 @@ export function App() {
               ) : null}
             </div>
           ) : null}
+          <div className="github-auth">
+            {!isTauri ? (
+              <span className="notes">GitHub-Anmeldung gibt es in der Desktop- und Android-App.</span>
+            ) : githubAuth === null ? (
+              <span className="notes">GitHub-Status wird geprüft ...</span>
+            ) : githubAuth.loggedIn ? (
+              <>
+                <span className="notes">
+                  GitHub: <strong>@{githubAuth.login}</strong>
+                  {githubAuth.name ? " (" + githubAuth.name + ")" : ""}
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={() => void logoutFromGitHub()}
+                  disabled={githubStarting || busyId !== null}
+                >
+                  Abmelden
+                </Button>
+              </>
+            ) : githubDevice ? (
+              <>
+                <span className="notes">
+                  GitHub-Code: <strong className="device-code">{githubDevice.userCode}</strong> – auf
+                  GitHub eingeben und Anmeldung bestätigen.
+                </span>
+                <Button variant="ghost" onClick={() => void openGitHubDevicePage()}>
+                  GitHub öffnen
+                </Button>
+                <Button variant="ghost" onClick={() => setGithubDevice(null)}>
+                  Abbrechen
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="notes">
+                  Mit GitHub anmelden, um private Repos und CI-Artefakte zu erreichen.
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={() => void startGitHubLogin()}
+                  disabled={githubStarting || busyId !== null}
+                >
+                  {githubStarting ? "Starte ..." : "Mit GitHub anmelden"}
+                </Button>
+              </>
+            )}
+          </div>
           <div className="app-grid">
             {connections.map((connection) => {
               const installed = connectionInstalled[connection.id];
               const apk = isAndroid ? newestApk(connection.androidPackage) : null;
               const newer = apk !== null && isNewerApk(apk, installed);
               const isInstalled = installed?.installed ?? false;
+              const githubChecked = connection.id in githubApks;
+              const githubApk = githubApks[connection.id] ?? null;
               return (
                 <article className="app-card" key={connection.id}>
                   <header>
@@ -383,10 +637,32 @@ export function App() {
                       {connection.androidPackage ?? "kein Android-Paket hinterlegt"}
                     </p>
                   )}
+                  {isTauri && githubAuth?.loggedIn && githubChecked ? (
+                    <p className="notes">
+                      {githubApk
+                        ? "GitHub: " + githubApk.label
+                        : "GitHub: kein passendes APK in Repo oder CI gefunden."}
+                    </p>
+                  ) : null}
                   <div className="card-actions">
                     <Button variant="ghost" onClick={() => void openExternal(connection.repoUrl)}>
                       Repo öffnen
                     </Button>
+                    {isTauri && githubAuth?.loggedIn && githubApk ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => void downloadFromGitHub(connection)}
+                        disabled={
+                          busyId !== null || (isAndroid && !scan?.hasAllFilesAccess)
+                        }
+                      >
+                        {busyId === "github:" + connection.id
+                          ? "Lade ..."
+                          : isAndroid
+                            ? "APK von GitHub laden"
+                            : "APK herunterladen"}
+                      </Button>
+                    ) : null}
                     {isAndroid && isInstalled ? (
                       <Button
                         variant="ghost"

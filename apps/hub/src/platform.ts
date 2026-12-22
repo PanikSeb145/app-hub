@@ -30,6 +30,41 @@ export interface AndroidInstalledVersion {
   versionCode: number;
 }
 
+export interface GitHubAuthStatus {
+  loggedIn: boolean;
+  login: string;
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+export interface GitHubDeviceLogin {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}
+
+export interface GitHubDevicePoll {
+  status: "pending" | "slow_down" | "authorized";
+  auth: GitHubAuthStatus | null;
+}
+
+export interface GitHubApkSource {
+  repo: string;
+  fileName: string;
+  label: string;
+  kind: string;
+  size: number | null;
+}
+
+export interface GitHubApkDownload {
+  fileName: string;
+  path: string;
+  size: number;
+  label: string;
+}
+
 function readFallback(): InstalledApp[] {
   try {
     return JSON.parse(localStorage.getItem(FALLBACK_KEY) ?? "[]") as InstalledApp[];
@@ -73,6 +108,42 @@ export async function launchAndroidApp(packageId: string): Promise<void> {
 
 export async function openAndroidSettings(kind: "allFiles" | "install"): Promise<void> {
   await invoke("open_android_settings", { kind });
+}
+
+export async function getGitHubAuthStatus(): Promise<GitHubAuthStatus> {
+  if (!isTauri) {
+    return { loggedIn: false, login: "", name: null, avatarUrl: null };
+  }
+  return invoke<GitHubAuthStatus>("github_auth_status");
+}
+
+export async function startGitHubDeviceLogin(clientId: string): Promise<GitHubDeviceLogin> {
+  return invoke<GitHubDeviceLogin>("github_start_device_login", { clientId });
+}
+
+export async function pollGitHubDeviceLogin(
+  clientId: string,
+  deviceCode: string,
+): Promise<GitHubDevicePoll> {
+  return invoke<GitHubDevicePoll>("github_poll_device_login", { clientId, deviceCode });
+}
+
+export async function logoutGitHub(): Promise<GitHubAuthStatus> {
+  if (!isTauri) {
+    return { loggedIn: false, login: "", name: null, avatarUrl: null };
+  }
+  return invoke<GitHubAuthStatus>("github_logout");
+}
+
+export async function resolveGitHubConnectionApk(repoUrl: string): Promise<GitHubApkSource | null> {
+  if (!isTauri) {
+    return null;
+  }
+  return invoke<GitHubApkSource | null>("github_resolve_connection_apk", { repoUrl });
+}
+
+export async function downloadGitHubConnectionApk(repoUrl: string): Promise<GitHubApkDownload> {
+  return invoke<GitHubApkDownload>("github_download_connection_apk", { repoUrl });
 }
 
 export const platform: UpdaterPlatform = {

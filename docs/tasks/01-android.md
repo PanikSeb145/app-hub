@@ -1,6 +1,6 @@
 # Task 01 - Android-Support für den Hub
 
-- Status: Build, Signing und APK-Erkennung in Downloads in CI eingerichtet, Gerätetest offen
+- Status: Build, Signing, APK-Erkennung in Downloads und Emulator-Smoke-Test erledigt; Test auf dem Galaxy A54 offen
 - Issue: #1
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Android Studio
@@ -63,7 +63,9 @@ Umgebungsvariablen setzen: ANDROID_HOME, NDK_HOME, JAVA_HOME.
 2. ~~Workflows von ci/ nach .github/workflows/ verschieben~~ - erledigt.
 3. ~~Icons erzeugen~~ - erledigt (`apps/hub/logo.png` + `src-tauri/icons`).
 4. Android bauen und auf Gerät oder Emulator testen - APK wird in der CI
-   gebaut (siehe docs/ANDROID.md), Gerätetest steht noch aus.
+   gebaut (siehe docs/ANDROID.md). Emulator-Smoke-Test `android-smoke` ist
+   erfolgreich (Start, Downloads-Scan, Installation 1.5, Update auf 1.6,
+   Starten, Hub-Installer). Test auf dem Galaxy A54 steht noch aus.
 5. ~~Signing-Keystore anlegen und in der CI hinterlegen~~ - erledigt
    (GitHub-Secrets ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS,
    ANDROID_KEY_PASSWORD; lokale Kopie unter ~/.config/app-hub/).
@@ -78,7 +80,10 @@ Umgebungsvariablen setzen: ANDROID_HOME, NDK_HOME, JAVA_HOME.
    dann aktualisiert/installiert (plus „Starten“ für installierte Apps).
    Native Brücke: `apps/hub/android/ApkDownloadsPlugin.kt`,
    `scripts/android-patch.mjs`.
-10. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
+10. GitHub-Anmeldung (OAuth Device Flow, Scope `repo`) für private Repos und
+    CI-Artefakte ergänzt; APK-Download landet in Downloads
+    (`apps/hub/src-tauri/src/github.rs`, `docs/ANDROID.md`).
+11. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
 
 ## Akzeptanzkriterien
 
