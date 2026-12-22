@@ -60,6 +60,22 @@ jobs:
           make_apk() {
             pkg="$1"; vname="$2"; vcode="$3"; out="$4"; label="$5"
             d=$(mktemp -d)
+            mkdir -p "$d/src/${pkg//./\/}" "$d/classes"
+            printf '%s\n' \
+              "package $pkg;" \
+              'public class MainActivity extends android.app.Activity {' \
+              '  @Override protected void onCreate(android.os.Bundle state) {' \
+              '    super.onCreate(state);' \
+              '    android.widget.TextView view = new android.widget.TextView(this);' \
+              "    view.setText(\"$label $vname\");" \
+              '    view.setTextSize(28f);' \
+              '    setContentView(view);' \
+              '  }' \
+              '}' > "$d/src/${pkg//./\/}/MainActivity.java"
+            javac -source 8 -target 8 -cp "$PLATFORM/android.jar" -d "$d/classes" \
+              "$d/src/${pkg//./\/}/MainActivity.java"
+            "$BT/d8" --lib "$PLATFORM/android.jar" --output "$d" \
+              $(find "$d/classes" -name '*.class')
             printf '%s\n' \
               '<?xml version="1.0" encoding="utf-8"?>' \
               '<manifest xmlns:android="http://schemas.android.com/apk/res/android"' \
@@ -67,15 +83,24 @@ jobs:
               "    android:versionCode=\"$vcode\"" \
               "    android:versionName=\"$vname\">" \
               '    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />' \
-              "    <application android:label=\"$label\" />" \
+              "    <application android:label=\"$label\">" \
+              '        <activity android:name=".MainActivity" android:exported="true">' \
+              '            <intent-filter>' \
+              '                <action android:name="android.intent.action.MAIN" />' \
+              '                <category android:name="android.intent.category.LAUNCHER" />' \
+              '            </intent-filter>' \
+              '        </activity>' \
+              '    </application>' \
               '</manifest>' > "$d/AndroidManifest.xml"
             "$BT/aapt2" link -o "$d/unsigned.apk" --manifest "$d/AndroidManifest.xml" -I "$PLATFORM/android.jar"
+            (cd "$d" && zip -q unsigned.apk classes.dex)
             "$BT/zipalign" -f 4 "$d/unsigned.apk" "$d/aligned.apk"
             "$BT/apksigner" sign --ks "$RUNNER_TEMP/debug.jks" --ks-pass pass:android --key-pass pass:android \
               --out "$out" "$d/aligned.apk"
           }
           make_apk de.panikseb.apphub 0.4.0 999999 release/artifacts/test-apks/hub-test-0.4.0.apk "Hub Test"
           make_apk de.gruber.fitnessapp 1.5 8 release/artifacts/test-apks/fitness-test-1.5.apk "Fitness Test"
+          make_apk de.gruber.fitnessapp 1.6 9 release/artifacts/test-apks/fitness-test-1.6.apk "Fitness Test"
           ls -l release/artifacts/test-apks
       - name: KVM aktivieren
         run: |

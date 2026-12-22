@@ -1,13 +1,77 @@
 #!/usr/bin/env bash
 # Läuft im Android-Emulator (reactivecircus/android-emulator-runner).
+# Testet Start, Manifest, Downloads-Scan, Installation/Update über den
+# System-Installer (FileProvider) und Starten einer Verbindungs-App.
 set -uo pipefail
 
 ART=release/artifacts
 PKG=de.panikseb.apphub
+FITNESS=de.gruber.fitnessapp
+FAIL=0
+
+fail() {
+  echo "FEHLER: $1"
+  FAIL=1
+}
+
+ok() {
+  echo "OK: $1"
+}
+
+dump_ui() {
+  local out="$1"
+  local attempt
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/window.xml >"$out" 2>/dev/null || true
+    adb shell rm -f /sdcard/window.xml >/dev/null 2>&1 || true
+    if grep -q '<hierarchy' "$out" 2>/dev/null; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "WARN: uiautomator dump fehlgeschlagen: $out" >&2
+  return 1
+}
+
+tap_text() {
+  local xml="$1" pattern="$2" out x y
+  if ! out=$(python3 .github/scripts/android-ui.py find "$xml" "$pattern"); then
+    echo "Nicht gefunden (sichtbar): $pattern"
+    return 1
+  fi
+  read -r x y _ <<<"$out"
+  echo "Tippe '$pattern' bei $x,$y"
+  adb shell input tap "$x" "$y"
+}
+
+dump_ui_any() {
+  local name="$1"
+  dump_ui "$ART/$name.xml" || true
+  adb exec-out screencap -p >"$ART/$name.png" || true
+}
+
+restart_hub() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -W -n "$PKG/.MainActivity" || true
+  sleep 15
+}
+
+scroll_to_connections() {
+  local i
+  for i in 1 2; do
+    adb shell input swipe 540 2000 540 500 300
+    sleep 2
+  done
+}
+
+installed_version() {
+  adb shell "dumpsys package $FITNESS | grep -E 'versionName=' | head -n 1" | tr -d '\r'
+}
 
 # ANR-/Crash-Dialoge des langsamen Software-Emulators unterdrücken.
 adb shell settings put global hide_error_dialogs 1
-adb install -r "$ART/hub-smoke.apk"
+adb install -r "$ART/hub-smoke.apk" || fail "Hub-APK konnte nicht installiert werden"
 adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
 adb push "$ART/test-apks/fitness-test-1.5.apk" /sdcard/Download/fitness-test-1.5.apk
@@ -18,16 +82,10 @@ adb logcat -c
 adb shell am start -W -n "$PKG/.MainActivity" || true
 sleep 20
 
-dump_ui() {
-  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/window.xml >"$1" || true
-  adb shell rm -f /sdcard/window.xml >/dev/null 2>&1 || true
-}
-
 # ANR-Dialoge des Emulators (z. B. Pixel Launcher) wegklicken.
 for _ in 1 2 3 4 5; do
-  dump_ui "$ART/window-dump-check.xml"
-  if grep -q 'aerr_wait' "$ART/window-dump-check.xml"; then
+  dump_ui "$ART/window-dump-check.xml" || true
+  if grep -q 'aerr_wait' "$ART/window-dump-check.xml" 2>/dev/null; then
     echo "ANR-Dialog gefunden, tippe auf Wait"
     read -r X Y < <(python3 - "$ART/window-dump-check.xml" <<'PY'
 import re
@@ -54,52 +112,141 @@ done
 
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 8
+dump_ui_any "hub-screen-top"
 
-echo "--- Prozess ---"
-adb shell "ps -A | head -n 5" || true
-echo "ps -A -o PID,NAME:"
-adb shell "ps -A -o PID,NAME 2>&1 | grep -i panikseb" || true
-echo "ps -A:"
-adb shell "ps -A 2>&1 | grep -i panikseb" || true
-echo "pidof package:"
-adb shell pidof "$PKG" || true
-echo "pidof comm:"
-adb shell pidof de.panikseb.app || true
-echo "dumpsys:"
-adb shell "dumpsys activity activities | grep -i -E 'ResumedActivity|panikseb' | head -n 10" || true
-
-adb exec-out screencap -p >"$ART/hub-screen-top.png"
-dump_ui "$ART/window-dump-top.xml"
-
-echo "UI-Dump (oben) enthält Fitness App: $(grep -c 'Fitness App' "$ART/window-dump-top.xml" || true)"
-
-# Zum Bereich "Verbindungen" scrollen.
-for _ in 1 2; do
-  adb shell input swipe 540 2000 540 500 300
-  sleep 2
-done
+# --- 1. Installieren aus Downloads (Fitness App 1.5) ---
+scroll_to_connections
+dump_ui "$ART/window-dump-connections.xml" || true
 adb exec-out screencap -p >"$ART/hub-screen-connections.png"
-dump_ui "$ART/window-dump-connections.xml"
-echo "UI-Dump (Verbindungen) enthält Fitness App: $(grep -c 'Fitness App' "$ART/window-dump-connections.xml" || true)"
+if grep -q 'Fitness App' "$ART/window-dump-connections.xml" 2>/dev/null; then
+  ok "Fitness App wird in den Verbindungen angezeigt"
+else
+  fail "Fitness App nicht in den Verbindungen sichtbar"
+fi
 
-for _ in 1 2 3; do
-  adb shell input swipe 540 2000 540 500 300
+if tap_text "$ART/window-dump-connections.xml" '^Installieren$'; then
+  sleep 8
+  dump_ui_any "installer-fitness-1"
+  if tap_text "$ART/installer-fitness-1.xml" '^(Install|Install anyway)$'; then
+    sleep 12
+    dump_ui_any "installer-fitness-2"
+    tap_text "$ART/installer-fitness-2.xml" '^(Done|Fertig)$' || adb shell input keyevent KEYCODE_BACK
+    sleep 5
+  else
+    fail "Install-Button im System-Installer nicht gefunden"
+  fi
+else
+  fail "Installieren-Button für Fitness App nicht gefunden"
+fi
+echo "Fitness App nach Installation: $(installed_version)"
+adb shell "dumpsys package $FITNESS | grep -E 'versionName=' | head -n 1" | grep -q 'versionName=1.5' \
+  && ok "Fitness App 1.5 wurde über den Hub installiert" \
+  || fail "Fitness App 1.5 nicht installiert"
+
+# --- 2. Update nur bei neuer APK in Downloads (1.5 -> 1.6) ---
+adb push "$ART/test-apks/fitness-test-1.6.apk" /sdcard/Download/fitness-test-1.6.apk
+restart_hub
+scroll_to_connections
+dump_ui "$ART/hub-before-update.xml" || true
+adb exec-out screencap -p >"$ART/hub-before-update.png"
+if grep -q 'Neue APK' "$ART/hub-before-update.xml" 2>/dev/null || grep -q 'Downloads: 1.6' "$ART/hub-before-update.xml" 2>/dev/null; then
+  ok "Hub erkennt die neue APK 1.6 in Downloads"
+else
+  fail "Hub zeigt keine neue APK 1.6 an"
+fi
+if tap_text "$ART/hub-before-update.xml" '^Aktualisieren$'; then
+  sleep 8
+  dump_ui_any "installer-fitness-update-1"
+  if tap_text "$ART/installer-fitness-update-1.xml" '^(Update|Install|Update anyway|Install anyway)$'; then
+    sleep 14
+    dump_ui_any "installer-fitness-update-2"
+    tap_text "$ART/installer-fitness-update-2.xml" '^(Done|Fertig)$' || adb shell input keyevent KEYCODE_BACK
+    sleep 5
+  else
+    fail "Update-Button im System-Installer nicht gefunden"
+  fi
+else
+  fail "Aktualisieren-Button für Fitness App nicht gefunden"
+fi
+echo "Fitness App nach Update: $(installed_version)"
+adb shell "dumpsys package $FITNESS | grep -E 'versionName=' | head -n 1" | grep -q 'versionName=1.6' \
+  && ok "Fitness App wurde über den Hub auf 1.6 aktualisiert" \
+  || fail "Fitness App nicht auf 1.6 aktualisiert"
+
+# --- 3. Starten der installierten App ---
+restart_hub
+scroll_to_connections
+dump_ui "$ART/hub-after-update.xml" || true
+adb exec-out screencap -p >"$ART/hub-after-update.png"
+if tap_text "$ART/hub-after-update.xml" '^Starten$'; then
+  sleep 6
+  dump_ui_any "fitness-launched"
+  adb shell "dumpsys activity activities | grep -i -E 'topResumedActivity|ResumedActivity' | head -n 3" >"$ART/after-launch-activity.txt" || true
+  cat "$ART/after-launch-activity.txt"
+  if grep -q "$FITNESS" "$ART/after-launch-activity.txt"; then
+    ok "Fitness App wurde über den Hub gestartet"
+  else
+    fail "Fitness App wurde nicht gestartet"
+  fi
+  adb shell input keyevent KEYCODE_HOME
   sleep 2
-done
-adb exec-out screencap -p >"$ART/hub-screen-bottom.png"
-dump_ui "$ART/window-dump-bottom.xml"
+else
+  fail "Starten-Button für Fitness App nicht gefunden"
+fi
 
+# --- 4. Hub: Installer aus Downloads öffnen (Fake-APK 0.4.0) ---
+restart_hub
+dump_ui_any "hub-top-final"
+scroll_to_connections
+dump_ui "$ART/hub-bottom-final.xml" || true
+if tap_text "$ART/hub-bottom-final.xml" '^Aus Downloads installieren$'; then
+  sleep 10
+  dump_ui_any "installer-hub"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+else
+  fail "Button 'Aus Downloads installieren' nicht gefunden"
+fi
+
+# --- 5. Abschlussprüfung ---
 adb logcat -d -s AppHub:I AndroidRuntime:E >"$ART/logcat.txt" || true
-adb logcat -d | grep -i -E 'panikseb|AppHub' | tail -n 150 >"$ART/logcat-app.txt" || true
+adb logcat -d | grep -i -E 'panikseb|AppHub|fitnessapp' | tail -n 250 >"$ART/logcat-app.txt" || true
 echo "--- AppHub-Logcat ---"
 cat "$ART/logcat.txt"
 
-if ! grep -q 'scanDownloads: 2 APK(s), allFiles=true, install=true' "$ART/logcat.txt"; then
-  echo "FEHLER: Kein erfolgreicher scanDownloads-Log gefunden"
+if grep -q 'scanDownloads: 2 APK(s), allFiles=true, install=true' "$ART/logcat.txt"; then
+  ok "Downloads-Scan hat beide Test-APKs gefunden"
+else
+  fail "Kein erfolgreicher scanDownloads-Log gefunden"
+fi
+if grep -q 'installApk: fitness-test-1.5.apk via content://de.panikseb.apphub.fileprovider/' "$ART/logcat.txt"; then
+  ok "FileProvider-Installer für Fitness 1.5 geöffnet"
+else
+  fail "Kein installApk-Log für Fitness 1.5"
+fi
+if grep -q 'installApk: fitness-test-1.6.apk via content://de.panikseb.apphub.fileprovider/' "$ART/logcat.txt"; then
+  ok "FileProvider-Installer für Fitness 1.6 geöffnet"
+else
+  fail "Kein installApk-Log für Fitness 1.6"
+fi
+if grep -q 'launchApp: de.gruber.fitnessapp' "$ART/logcat.txt"; then
+  ok "launchApp für Fitness App aufgerufen"
+else
+  fail "Kein launchApp-Log für Fitness App"
+fi
+if grep -q 'installApk: hub-test-0.4.0.apk via content://de.panikseb.apphub.fileprovider/' "$ART/logcat.txt"; then
+  ok "FileProvider-Installer für Hub-Update geöffnet"
+else
+  fail "Kein installApk-Log für Hub-Update"
+fi
+if [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
+  ok "Hub-Prozess läuft"
+else
+  fail "Hub-Prozess läuft nicht"
+fi
+
+if [ "$FAIL" -ne 0 ]; then
+  echo "Smoke-Test FEHLGESCHLAGEN"
   exit 1
 fi
-if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
-  echo "FEHLER: Hub-Prozess läuft nicht"
-  exit 1
-fi
-echo "Smoke-Test OK: Hub gestartet und Downloads gescannt."
+echo "Smoke-Test OK: alle Prüfungen bestanden."
