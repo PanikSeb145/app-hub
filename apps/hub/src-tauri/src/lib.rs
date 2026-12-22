@@ -57,6 +57,12 @@ async fn install_update(
     url: String,
     sha256: String,
 ) -> Result<(), String> {
+    if cfg!(target_os = "android") {
+        // Auf Android gibt es keine ausführbaren Windows-Installer. Das Frontend
+        // öffnet dort die APK-URL im Browser, dieser Pfad bleibt Desktop-only.
+        return Err("Auf Android wird das Update im Browser installiert".into());
+    }
+
     if !url.starts_with("https://") {
         return Err("Nur HTTPS-Downloads erlaubt".into());
     }
@@ -120,6 +126,10 @@ async fn install_update(
 
 #[tauri::command]
 fn rollback_app(app: AppHandle, app_id: String) -> Result<(), String> {
+    if cfg!(target_os = "android") {
+        return Err("Rollback gibt es nur auf dem Desktop".into());
+    }
+
     let installer_dir = data_dir(&app)?.join("installers");
     let mut installers: Vec<PathBuf> = fs::read_dir(&installer_dir)
         .map_err(|error| error.to_string())?
@@ -153,6 +163,7 @@ fn rollback_app(app: AppHandle, app_id: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_installed_apps,
             install_update,

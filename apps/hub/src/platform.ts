@@ -5,6 +5,7 @@ import type { AppEntry, InstalledApp, Progress, UpdaterPlatform } from "@app-hub
 const FALLBACK_KEY = "app-hub.installed";
 
 export const isTauri = "__TAURI_INTERNALS__" in window;
+export const isAndroid = isTauri && navigator.userAgent.includes("Android");
 
 function readFallback(): InstalledApp[] {
   try {
@@ -23,6 +24,15 @@ export const platform: UpdaterPlatform = {
   },
 
   async downloadAndInstall(entry: AppEntry, onProgress?: (progress: Progress) => void) {
+    if (isAndroid) {
+      // Android kann keine Windows-Installer ausführen: APK-URL im Browser
+      // öffnen, Android übernimmt Download und Installation.
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      onProgress?.({ received: 0, total: null, percent: 100 });
+      await openUrl(entry.url);
+      return;
+    }
+
     if (!isTauri) {
       onProgress?.({ received: 0, total: null, percent: null });
       const installed = readFallback().filter((app) => app.id !== entry.id);
