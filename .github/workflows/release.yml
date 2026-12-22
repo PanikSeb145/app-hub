@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "*@*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Abhängigkeiten
+        run: pnpm install
+      - name: Tag zerlegen
+        shell: pwsh
+        run: |
+          $app, $version = $env:GITHUB_REF_NAME.Split("@")
+          "APP_NAME=$app" >> $env:GITHUB_ENV
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Frontend bauen
+        shell: pwsh
+        run: pnpm --filter "@app-hub/$env:APP_NAME" build
+      - name: Desktop-Bundle bauen
+        shell: pwsh
+        run: |
+          if (Test-Path "apps/$env:APP_NAME/src-tauri/tauri.conf.json") {
+            pnpm --filter "@app-hub/$env:APP_NAME" tauri build
+          }
+      - name: Artefakt sammeln und Manifest aktualisieren
+        shell: pwsh
+        run: |
+          $base = "apps/$env:APP_NAME"
+          New-Item -ItemType Directory -Force -Path "release/artifacts" | Out-Null
+          $artifact = Get-ChildItem -Path "$base/src-tauri/target/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $artifact) {
+            $zip = Join-Path $base "dist-$env:APP_VERSION.zip"
+            Compress-Archive -Path "$base/dist/*" -DestinationPath $zip -Force
+            $artifact = Get-Item $zip
+          }
+          $target = Join-Path "release/artifacts" $artifact.Name
+          Copy-Item $artifact.FullName $target -Force
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$($artifact.Name)"
+          node scripts/update-manifest.mjs --app $env:APP_NAME --version $env:APP_VERSION --url $url --file $target
+          git config user.name "app-hub-bot"
+          git config user.email "app-hub-bot@users.noreply.github.com"
+          git add release/manifest.json
+          git commit -m "chore(manifest): $env:APP_NAME $env:APP_VERSION"
+          git push origin HEAD:main
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/artifacts/*
+          generate_release_notes: true
