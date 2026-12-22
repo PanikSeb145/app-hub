@@ -60,6 +60,15 @@ Der CI-Job schreibt daraus `gen/android/keystore.properties` und patcht
   baut Installer + portable EXE, aktualisiert `release/manifest.json` und
   veröffentlicht das Release. Für `hub@*` folgt der `android`-Job, der die APK
   an dasselbe Release hängt.
+- `.github/workflows/android-smoke.yml`: manueller Smoke-Test auf einem
+  Android-Emulator (`workflow_dispatch`). Baut eine `x86_64`-APK, installiert
+  sie, startet den Hub, prüft den Prozess und legt Screenshots, UI-Dump und
+  Logcat als Artifact ab. Zusätzlich werden Test-APKs nach `Downloads`
+  geschoben, um die APK-Erkennung zu prüfen.
+
+Vor dem Signieren (und im Smoke-Test) kopiert `scripts/android-patch.mjs` die
+Kotlin-Brücke ins generierte Android-Projekt und ergänzt die nötigen
+Berechtigungen im `AndroidManifest.xml`.
 
 ## Update-Flow auf Android
 

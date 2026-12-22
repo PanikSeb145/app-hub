@@ -1,6 +1,6 @@
 # Task 02 - Desktop-EXE und Installer
 
-- Status: umgesetzt im Release-Workflow (Build über GitHub Actions)
+- Status: umgesetzt und veröffentlicht (Hub 0.3.0, Demo-Dashboard 0.1.1); End-to-End-Update-Klick auf Windows noch manuell zu prüfen
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Windows Build Tools
 
@@ -61,3 +61,21 @@ und optional portabel.
   Für den Anfang okay, später ein Zertifikat einplanen.
 - Die CI erwartet NSIS. Wer nur MSI baut, muss den Pfad im Workflow anpassen.
 - Der Hub aktualisiert aktuell nur andere Apps, nicht sich selbst.
+
+## Verifikation (2026-12-22)
+
+- Release-Workflow `release` (GitHub Actions) baut und veröffentlicht:
+  - `hub@0.3.0`: `hub-0.3.0-setup.exe`, `hub-0.3.0-portable.exe`,
+    `hub-0.3.0.apk` (signiert, Zertifikat-SHA-256
+    `82:AA:D0:EC:...:9E:55` passend zum Upload-Key).
+  - `demo-dashboard@0.1.1`: `demo-dashboard-0.1.1-setup.exe`,
+    `demo-dashboard-0.1.1-portable.exe`.
+- Beide portablen EXEs wurden unter Windows gestartet und blieben nach 4 s
+  stabil als Prozess aktiv (Fenster/WebView2 startet).
+- `release/manifest.json` enthält die korrekten URLs und SHA-256-Hashes;
+  der Manifest-Bot trägt neue Versionen automatisch ein.
+- Der Setup-Installer wurde gebaut, aber auf der Erstellermaschine nicht
+  interaktiv installiert (keine Adminrechte). Der Klick auf „Aktualisieren“
+  im Hub (Download, Hash-Prüfung, stiller NSIS-Lauf, Rollback) ist im Code
+  vorhanden und sollte auf einem Windows-Rechner einmal mit einer älteren
+  Hub-Version getestet werden.

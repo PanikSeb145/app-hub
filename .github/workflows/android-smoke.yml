@@ -91,36 +91,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -u
-            adb install -r release/artifacts/hub-smoke.apk
-            adb shell appops set de.panikseb.apphub MANAGE_EXTERNAL_STORAGE allow
-            adb shell appops set de.panikseb.apphub REQUEST_INSTALL_PACKAGES allow
-            adb push release/artifacts/test-apks/fitness-test-1.5.apk /sdcard/Download/fitness-test-1.5.apk
-            adb push release/artifacts/test-apks/hub-test-0.4.0.apk /sdcard/Download/hub-test-0.4.0.apk
-            echo "--- Downloads ---"
-            adb shell ls -la /sdcard/Download/
-            adb logcat -c
-            adb shell am start -W -n de.panikseb.apphub/.MainActivity || true
-            sleep 25
-            PS_OUT=$(adb shell "ps -A | grep -i panikseb" || true)
-            echo "Hub process: $PS_OUT"
-            PID=$(echo "$PS_OUT" | awk 'NR==1 {print $2}' | tr -d '\r')
-            echo "Hub PID: $PID"
-            adb exec-out screencap -p > release/artifacts/hub-screen-top.png
-            adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/window.xml > release/artifacts/window-dump-top.xml || true
-            for i in 1 2 3; do
-              adb shell input swipe 540 2000 540 500 300
-              sleep 2
-            done
-            adb exec-out screencap -p > release/artifacts/hub-screen-connections.png
-            adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/window.xml > release/artifacts/window-dump-connections.xml || true
-            adb logcat -d -s AppHub:I AndroidRuntime:E RustStdoutStderr:* > release/artifacts/logcat.txt || true
-            adb logcat -d | grep -i -E 'panikseb|AppHub' | tail -n 150 > release/artifacts/logcat-app.txt || true
-            cat release/artifacts/logcat.txt
-            test -n "$PID"
+          script: bash .github/scripts/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
