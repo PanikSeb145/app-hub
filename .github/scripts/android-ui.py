@@ -40,7 +40,7 @@ def main() -> int:
     if not candidates:
         print(f"NOT FOUND: {pattern}", file=sys.stderr)
         return 1
-    _, _, _, cx, cy, text = candidates[0]
+    _, _, cy, cx, text = candidates[0]
     print(f"{cx} {cy} {text}")
     return 0
 
