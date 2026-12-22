@@ -243,16 +243,23 @@ scroll_to_connections
 dump_ui "$ART/hub-bottom-final.xml" 'Fitness App' || true
 if tap_text "$ART/hub-bottom-final.xml" '^Aus Downloads installieren$'; then
   sleep 8
-  dump_ui_any "installer-hub"
-  adb shell input keyevent KEYCODE_BACK
+  dump_ui_any "installer-hub" 'Hub Test'
+  if grep -q 'Hub Test' "$ART/installer-hub.xml" 2>/dev/null; then
+    ok "System-Installer zeigt das Hub-Update auf 0.4.0"
+  else
+    fail "System-Installer für Hub-Update nicht sichtbar"
+  fi
+  # Home statt Back: der Installer kann bereits geschlossen sein, Back würde
+  # sonst den Hub beenden.
+  adb shell input keyevent KEYCODE_HOME
   sleep 2
-  adb shell input keyevent KEYCODE_BACK
-  sleep 2
+  restart_hub
 else
   fail "Button 'Aus Downloads installieren' nicht gefunden"
 fi
 
 # --- 5. Abschlussprüfung ---
+sleep 3
 adb logcat -d -s AppHub:I AndroidRuntime:E >"$ART/logcat.txt" || true
 adb logcat -d | grep -i -E 'panikseb|AppHub|fitnessapp' | tail -n 300 >"$ART/logcat-app.txt" || true
 echo "--- AppHub-Logcat ---"
