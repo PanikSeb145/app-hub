@@ -1,0 +1,82 @@
+name: android-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/hub/src-tauri -> target
+      - name: Abhängigkeiten
+        run: pnpm install --frozen-lockfile
+      - name: NDK ermitteln
+        run: echo "NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -n1)" >> "$GITHUB_ENV"
+      - name: Android-Projekt erzeugen, Signing und APK
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          pnpm --filter @app-hub/hub tauri android init --ci --skip-targets-install
+          {
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "password=$ANDROID_KEY_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+          } > apps/hub/src-tauri/gen/android/keystore.properties
+          node scripts/android-patch.mjs apps/hub/src-tauri/gen/android
+          node scripts/android-signing.mjs apps/hub/src-tauri/gen/android/app/build.gradle.kts
+          pnpm --filter @app-hub/hub tauri android build --apk --target x86_64 --ci
+          mkdir -p release/artifacts
+          APK=$(find apps/hub/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
+          cp "$APK" release/artifacts/hub-smoke.apk
+      - name: KVM aktivieren
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator starten und Hub testen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r release/artifacts/hub-smoke.apk
+            adb shell am start -W -n de.panikseb.apphub/.MainActivity
+            sleep 25
+            PID=$(adb shell pidof de.panikseb.apphub | tr -d '\r')
+            echo "Hub PID: $PID"
+            adb exec-out screencap -p > release/artifacts/hub-screen.png
+            adb logcat -d -s AndroidRuntime:E > release/artifacts/logcat.txt
+            cat release/artifacts/logcat.txt
+            test -n "$PID"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke
+          path: release/artifacts/
+          if-no-files-found: ignore
