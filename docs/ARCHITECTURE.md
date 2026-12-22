@@ -30,8 +30,19 @@ release/manifest.json ist das zentrale Verzeichnis:
           "sha256": "64 Hex-Zeichen",
           "notes": "Was sich geändert hat"
         }
+      ],
+      "connections": [
+        {
+          "id": "fitness-app",
+          "name": "Fitness App",
+          "repoUrl": "https://github.com/PanikSeb145/fitness-app",
+          "androidPackage": "de.gruber.fitnessapp"
+        }
       ]
     }
+
+`connections` ist optional (Standard: leere Liste) und verlinkt Apps aus
+anderen Repos, die noch kein öffentliches Release haben.
 
 ## Update-Ablauf
 
@@ -44,10 +55,15 @@ release/manifest.json ist das zentrale Verzeichnis:
 7. installed.json aktualisieren.
 
 Auf Android (und nur dort) öffnet der Update-Button stattdessen
-`entry.androidUrl` über das opener-Plugin im System-Browser; Android übernimmt
-Download und Installation der APK. Apps ohne `androidUrl` sind auf Android
-nicht aktualisierbar und werden entsprechend markiert. Die eigene
-Hub-Version liest der Hub auf Android über `getVersion()`.
+`entry.androidUrl` über das opener-Plugin im System-Browser. Der Hub scannt
+zusätzlich den Downloads-Ordner nach APKs (Kotlin-Brücke
+`apps/hub/android/ApkDownloadsPlugin.kt`, eingebunden über
+`apps/hub/src-tauri/src/apk_downloads.rs`). Findet er dort eine passende,
+neuere APK, öffnet er den System-Installer per FileProvider. Apps ohne
+`androidUrl` sind auf Android nicht über das Manifest aktualisierbar und
+werden entsprechend markiert. Verbindungen (`connections`) werden nur über
+APKs in Downloads aktualisiert oder gestartet. Die eigene Hub-Version liest
+der Hub auf Android über `getVersion()`.
 
 ## Sicherheit
 

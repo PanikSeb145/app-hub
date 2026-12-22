@@ -54,6 +54,7 @@ jobs:
             echo "password=$ANDROID_KEY_PASSWORD"
             echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
           } > apps/hub/src-tauri/gen/android/keystore.properties
+          node scripts/android-patch.mjs apps/hub/src-tauri/gen/android
           node scripts/android-signing.mjs apps/hub/src-tauri/gen/android/app/build.gradle.kts
       - name: APK bauen
         run: pnpm --filter @app-hub/hub tauri android build --apk --target aarch64 --ci

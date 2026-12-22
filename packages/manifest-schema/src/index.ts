@@ -27,13 +27,30 @@ export const appEntrySchema = z.object({
   publishedAt: z.string().optional(),
 });
 
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((value) => value.startsWith("https://"), "Nur HTTPS erlaubt");
+
+// Verbindungen zu Apps, die (noch) kein öffentliches Release im Manifest haben,
+// z. B. private Repos. Auf Android werden passende APKs in Downloads erkannt.
+export const connectionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  repoUrl: httpsUrl,
+  androidPackage: z.string().min(1).optional(),
+});
+
 export const manifestSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),
   apps: z.array(appEntrySchema),
+  connections: z.array(connectionSchema).default([]),
 });
 
 export type AppEntry = z.infer<typeof appEntrySchema>;
+export type Connection = z.infer<typeof connectionSchema>;
 export type Manifest = z.infer<typeof manifestSchema>;
 
 export function parseManifest(input: unknown): Manifest {

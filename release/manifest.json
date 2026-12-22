@@ -21,5 +21,21 @@
       "notes": "Automatisch veröffentlicht.",
       "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%400.2.0/hub-0.2.0.apk"
     }
+  ],
+  "connections": [
+    {
+      "id": "fitness-app",
+      "name": "Fitness App",
+      "description": "Samsung Health (Health Connect) + Liftoff – native Android-App.",
+      "repoUrl": "https://github.com/PanikSeb145/fitness-app",
+      "androidPackage": "de.gruber.fitnessapp"
+    },
+    {
+      "id": "opencode-dashboard",
+      "name": "Opencode Dashboard",
+      "description": "Schlankes Android-Dashboard für den OpenCode-Server.",
+      "repoUrl": "https://github.com/PanikSeb145/Android-Dashboard",
+      "androidPackage": "com.opencode.dashboard"
+    }
   ]
 }

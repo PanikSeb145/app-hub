@@ -46,6 +46,11 @@ ins Manifest ein.
 Der Hub lässt sich als Android-App bauen (Tauri 2). Einrichtung, Signing und
 CI Job stehen in [docs/ANDROID.md](docs/ANDROID.md).
 
+Im Manifest listet der optionale Block `connections` weitere Repos (z. B.
+fitness-app und Android-Dashboard). Auf Android scannt der Hub den Ordner
+Downloads nach passenden APKs und aktualisiert oder startet die Apps nur auf
+Basis dieser gefundenen APK; auf dem Desktop bleiben es reine Repo-Links.
+
 ## Struktur
 
     apps/

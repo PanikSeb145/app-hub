@@ -1,7 +1,7 @@
 import type { AppEntry, Manifest } from "@app-hub/manifest-schema";
 import { parseManifest } from "@app-hub/manifest-schema";
 
-export type { AppEntry, Manifest } from "@app-hub/manifest-schema";
+export type { AppEntry, Connection, Manifest } from "@app-hub/manifest-schema";
 
 export interface InstalledApp {
   id: string;

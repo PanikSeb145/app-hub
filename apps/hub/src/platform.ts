@@ -8,12 +8,71 @@ const HUB_APP_ID = "hub";
 export const isTauri = "__TAURI_INTERNALS__" in window;
 export const isAndroid = isTauri && navigator.userAgent.includes("Android");
 
+export interface DownloadedApk {
+  packageId: string;
+  versionName: string;
+  versionCode: number;
+  fileName: string;
+  path: string;
+  size: number;
+  lastModified: number;
+}
+
+export interface AndroidScanResult {
+  apks: DownloadedApk[];
+  hasAllFilesAccess: boolean;
+  canInstallPackages: boolean;
+}
+
+export interface AndroidInstalledVersion {
+  installed: boolean;
+  versionName: string;
+  versionCode: number;
+}
+
 function readFallback(): InstalledApp[] {
   try {
     return JSON.parse(localStorage.getItem(FALLBACK_KEY) ?? "[]") as InstalledApp[];
   } catch {
     return [];
   }
+}
+
+export async function openExternal(url: string): Promise<void> {
+  if (isTauri) {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export async function scanApkDownloads(): Promise<AndroidScanResult> {
+  if (!isAndroid) {
+    return { apks: [], hasAllFilesAccess: false, canInstallPackages: false };
+  }
+  return invoke<AndroidScanResult>("scan_apk_downloads");
+}
+
+export async function getAndroidInstalledVersion(
+  packageId: string,
+): Promise<AndroidInstalledVersion> {
+  if (!isAndroid) {
+    return { installed: false, versionName: "", versionCode: 0 };
+  }
+  return invoke<AndroidInstalledVersion>("get_android_installed_version", { packageId });
+}
+
+export async function installDownloadedApk(path: string): Promise<void> {
+  await invoke("install_downloaded_apk", { path });
+}
+
+export async function launchAndroidApp(packageId: string): Promise<void> {
+  await invoke("launch_android_app", { packageId });
+}
+
+export async function openAndroidSettings(kind: "allFiles" | "install"): Promise<void> {
+  await invoke("open_android_settings", { kind });
 }
 
 export const platform: UpdaterPlatform = {

@@ -1,6 +1,6 @@
 # Task 01 - Android-Support für den Hub
 
-- Status: Build + Signing in CI eingerichtet, Gerätetest offen
+- Status: Build, Signing und APK-Erkennung in Downloads in CI eingerichtet, Gerätetest offen
 - Issue: #1
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Android Studio
@@ -71,9 +71,14 @@ Umgebungsvariablen setzen: ANDROID_HOME, NDK_HOME, JAVA_HOME.
    (.github/workflows/android.yml, aus release.yml aufgerufen).
 7. ~~Installierte Version auf Android erfassen~~ - erledigt für den Hub
    selbst über `getVersion()` (`@tauri-apps/api/app`).
-8. Manifest um `androidUrl` (und optional `androidSha256`) erweitert, damit
-   der Update-Button auf Android die APK-URL öffnet.
-9. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
+8. ~~Manifest um `androidUrl` (und optional `androidSha256`) erweitert~~ -
+   erledigt, Update-Button öffnet auf Android die APK-URL.
+9. ~~Verbindungen (`connections`) für fitness-app und Android-Dashboard~~ -
+   erledigt; auf Android werden passende APKs in Downloads erkannt und nur
+   dann aktualisiert/installiert (plus „Starten“ für installierte Apps).
+   Native Brücke: `apps/hub/android/ApkDownloadsPlugin.kt`,
+   `scripts/android-patch.mjs`.
+10. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
 
 ## Akzeptanzkriterien
 

@@ -1,3 +1,5 @@
+mod apk_downloads;
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -164,10 +166,16 @@ fn rollback_app(app: AppHandle, app_id: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(apk_downloads::init())
         .invoke_handler(tauri::generate_handler![
             get_installed_apps,
             install_update,
-            rollback_app
+            rollback_app,
+            apk_downloads::scan_apk_downloads,
+            apk_downloads::get_android_installed_version,
+            apk_downloads::install_downloaded_apk,
+            apk_downloads::launch_android_app,
+            apk_downloads::open_android_settings
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Start der Tauri-App");
