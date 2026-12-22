@@ -25,10 +25,27 @@ Einmalig einrichten:
 
 ## Icons
 
-Tauri braucht Icons zum Bundlen. Die Icons liegen unter
-`apps/<app>/src-tauri/icons` und werden aus `apps/<app>/logo.png` erzeugt:
+Tauri braucht Icons zum Bundlen. Die Master liegen für `hub`, `demo-dashboard`,
+`fitness-app` und `opencode-dashboard` unter `apps/<app>/logo.png`
+(1024×1024, schwarze abgerundete Kachel mit weißem Line-Art-Motiv, transparente
+Ecken).
+
+- `hub`, `demo-dashboard`: Tauri-Sets unter `apps/<app>/src-tauri/icons`
+  (Desktop, iOS, Android)
+- `fitness-app`, `opencode-dashboard`: generierte Sets unter `apps/<app>/icons`
+- Android-Adaptive: schwarzer Hintergrund, weißes Foreground/Monochrome, Motiv
+  innerhalb der Safe Area
+
+Ein Tauri-Set lässt sich aus dem Master zum Beispiel so neu erzeugen:
 
     pnpm --filter @app-hub/hub tauri icon apps/hub/logo.png
+
+| App | Motiv |
+| --- | --- |
+| `hub` (App Hub) | Zentraler Knoten mit vier verbundenen App-Punkten |
+| `demo-dashboard` | Panel mit Balkendiagramm |
+| `fitness-app` | Hantel |
+| `opencode-dashboard` | Terminal-Panel mit `>_` |
 
 ## Release einer App
 
