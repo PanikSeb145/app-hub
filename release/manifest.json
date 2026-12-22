@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T00:00:00.000Z",
+  "generatedAt": "2026-12-22T17:21:08.241Z",
   "apps": [
     {
       "id": "demo-dashboard",
@@ -10,6 +10,16 @@
       "url": "https://github.com/PanikSeb145/app-hub/releases/download/demo-dashboard%400.1.0/demo-dashboard-0.1.0.zip",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "notes": "Platzhalter - wird von der CI ersetzt."
+    },
+    {
+      "id": "hub",
+      "name": "App Hub",
+      "version": "0.2.0",
+      "channel": "stable",
+      "url": "https://github.com/PanikSeb145/app-hub/releases/download/hub%400.2.0/hub-0.2.0-setup.exe",
+      "sha256": "2a925e50ac4b0db3541e95d3050551aed443a41bb464df3859d0bfd915baa3a4",
+      "notes": "Automatisch veröffentlicht.",
+      "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%400.2.0/hub-0.2.0.apk"
     }
   ]
 }
