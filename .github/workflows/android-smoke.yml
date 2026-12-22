@@ -50,6 +50,33 @@ jobs:
           mkdir -p release/artifacts
           APK=$(find apps/hub/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
           cp "$APK" release/artifacts/hub-smoke.apk
+      - name: Test-APKs erzeugen
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          PLATFORM=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -n1)
+          mkdir -p release/artifacts/test-apks
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -validity 10000 -noprompt
+          make_apk() {
+            pkg="$1"; vname="$2"; vcode="$3"; out="$4"; label="$5"
+            d=$(mktemp -d)
+            printf '%s\n' \
+              '<?xml version="1.0" encoding="utf-8"?>' \
+              '<manifest xmlns:android="http://schemas.android.com/apk/res/android"' \
+              "    package=\"$pkg\"" \
+              "    android:versionCode=\"$vcode\"" \
+              "    android:versionName=\"$vname\">" \
+              '    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />' \
+              "    <application android:label=\"$label\" />" \
+              '</manifest>' > "$d/AndroidManifest.xml"
+            "$BT/aapt2" link -o "$d/unsigned.apk" --manifest "$d/AndroidManifest.xml" -I "$PLATFORM/android.jar"
+            "$BT/zipalign" -f 4 "$d/unsigned.apk" "$d/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/debug.jks" --ks-pass pass:android --key-pass pass:android \
+              --out "$out" "$d/aligned.apk"
+          }
+          make_apk de.panikseb.apphub 0.4.0 999999 release/artifacts/test-apks/hub-test-0.4.0.apk "Hub Test"
+          make_apk de.gruber.fitnessapp 1.5 8 release/artifacts/test-apks/fitness-test-1.5.apk "Fitness Test"
+          ls -l release/artifacts/test-apks
       - name: KVM aktivieren
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -65,13 +92,33 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            set -u
             adb install -r release/artifacts/hub-smoke.apk
-            adb shell am start -W -n de.panikseb.apphub/.MainActivity
+            adb shell appops set de.panikseb.apphub MANAGE_EXTERNAL_STORAGE allow
+            adb shell appops set de.panikseb.apphub REQUEST_INSTALL_PACKAGES allow
+            adb push release/artifacts/test-apks/fitness-test-1.5.apk /sdcard/Download/fitness-test-1.5.apk
+            adb push release/artifacts/test-apks/hub-test-0.4.0.apk /sdcard/Download/hub-test-0.4.0.apk
+            echo "--- Downloads ---"
+            adb shell ls -la /sdcard/Download/
+            adb logcat -c
+            adb shell am start -W -n de.panikseb.apphub/.MainActivity || true
             sleep 25
-            PID=$(adb shell pidof de.panikseb.apphub | tr -d '\r')
+            PS_OUT=$(adb shell "ps -A | grep -i panikseb" || true)
+            echo "Hub process: $PS_OUT"
+            PID=$(echo "$PS_OUT" | awk 'NR==1 {print $2}' | tr -d '\r')
             echo "Hub PID: $PID"
-            adb exec-out screencap -p > release/artifacts/hub-screen.png
-            adb logcat -d -s AndroidRuntime:E > release/artifacts/logcat.txt
+            adb exec-out screencap -p > release/artifacts/hub-screen-top.png
+            adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/window.xml > release/artifacts/window-dump-top.xml || true
+            for i in 1 2 3; do
+              adb shell input swipe 540 2000 540 500 300
+              sleep 2
+            done
+            adb exec-out screencap -p > release/artifacts/hub-screen-connections.png
+            adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/window.xml > release/artifacts/window-dump-connections.xml || true
+            adb logcat -d -s AppHub:I AndroidRuntime:E RustStdoutStderr:* > release/artifacts/logcat.txt || true
+            adb logcat -d | grep -i -E 'panikseb|AppHub' | tail -n 150 > release/artifacts/logcat-app.txt || true
             cat release/artifacts/logcat.txt
             test -n "$PID"
       - uses: actions/upload-artifact@v4

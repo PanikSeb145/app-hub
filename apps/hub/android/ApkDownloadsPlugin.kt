@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -144,6 +145,11 @@ class ApkDownloadsPlugin(private val activity: Activity) : Plugin(activity) {
             ret.put("apks", apks)
             ret.put("hasAllFilesAccess", accessible)
             ret.put("canInstallPackages", canInstallPackages())
+            Log.i(
+                TAG,
+                "scanDownloads: " + apks.length() + " APK(s), allFiles=" + accessible +
+                    ", install=" + canInstallPackages()
+            )
             invoke.resolve(ret)
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: ex.toString(), ex)
@@ -176,6 +182,7 @@ class ApkDownloadsPlugin(private val activity: Activity) : Plugin(activity) {
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.applicationContext.startActivity(intent)
+            Log.i(TAG, "launchApp: " + args.packageId)
             invoke.resolve()
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: ex.toString(), ex)
@@ -213,6 +220,7 @@ class ApkDownloadsPlugin(private val activity: Activity) : Plugin(activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             activity.applicationContext.startActivity(intent)
+            Log.i(TAG, "installApk: " + canonical.name + " via " + uri)
             invoke.resolve()
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: ex.toString(), ex)
@@ -251,5 +259,9 @@ class ApkDownloadsPlugin(private val activity: Activity) : Plugin(activity) {
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: ex.toString(), ex)
         }
+    }
+
+    companion object {
+        private const val TAG = "AppHub"
     }
 }

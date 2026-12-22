@@ -123,10 +123,14 @@ export function App() {
     };
   }, [refresh]);
 
-  const pending = useMemo(
-    () => candidates.filter((candidate) => candidate.updateAvailable).length,
+  const updatable = useMemo(
+    () =>
+      candidates.filter(
+        (candidate) => candidate.updateAvailable && !(isAndroid && !candidate.entry.androidUrl),
+      ),
     [candidates],
   );
+  const pending = updatable.length;
 
   function newestApk(packageId: string | undefined): DownloadedApk | null {
     if (!scan || !packageId) {
@@ -171,7 +175,7 @@ export function App() {
   }
 
   async function updateAll() {
-    for (const candidate of candidates.filter((item) => item.updateAvailable)) {
+    for (const candidate of updatable) {
       await update(candidate.entry);
     }
   }
