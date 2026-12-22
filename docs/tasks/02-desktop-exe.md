@@ -1,6 +1,6 @@
 # Task 02 - Desktop-EXE und Installer
 
-- Status: umgesetzt und veröffentlicht (Hub 0.3.0, Demo-Dashboard 0.1.1); End-to-End-Update-Klick auf Windows noch manuell zu prüfen
+- Status: umgesetzt und veröffentlicht (Hub 0.4.0, Demo-Dashboard 0.1.1); End-to-End-Update-Klick auf Windows noch manuell zu prüfen
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Windows Build Tools
 
@@ -65,13 +65,15 @@ und optional portabel.
 ## Verifikation (2026-12-22)
 
 - Release-Workflow `release` (GitHub Actions) baut und veröffentlicht:
-  - `hub@0.3.0`: `hub-0.3.0-setup.exe`, `hub-0.3.0-portable.exe`,
-    `hub-0.3.0.apk` (signiert, Zertifikat-SHA-256
+  - `hub@0.4.0`: `hub-0.4.0-setup.exe`, `hub-0.4.0-portable.exe`,
+    `hub-0.4.0.apk` (signiert, Zertifikat-SHA-256
     `82:AA:D0:EC:...:9E:55` passend zum Upload-Key).
+  - `hub@0.3.0`: `hub-0.3.0-setup.exe`, `hub-0.3.0-portable.exe`,
+    `hub-0.3.0.apk`.
   - `demo-dashboard@0.1.1`: `demo-dashboard-0.1.1-setup.exe`,
     `demo-dashboard-0.1.1-portable.exe`.
-- Beide portablen EXEs wurden unter Windows gestartet und blieben nach 4 s
-  stabil als Prozess aktiv (Fenster/WebView2 startet).
+- Beide portablen EXEs (0.3.0 und 0.4.0) wurden unter Windows gestartet und
+  blieben nach 4–5 s stabil als Prozess aktiv (Fenster/WebView2 startet).
 - `release/manifest.json` enthält die korrekten URLs und SHA-256-Hashes;
   der Manifest-Bot trägt neue Versionen automatisch ein.
 - Der Setup-Installer wurde gebaut, aber auf der Erstellermaschine nicht
