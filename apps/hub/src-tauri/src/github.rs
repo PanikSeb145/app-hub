@@ -573,12 +573,15 @@ pub async fn github_resolve_connection_apk(
     let (owner, repo) = parse_repo(&repo_url)?;
     let client = http_client()?;
     let resolved = resolve_apk(&client, &auth.access_token, &owner, &repo).await?;
-    Ok(resolved.map(|apk| GitHubApkSource {
-        repo: format!("{owner}/{repo}"),
-        file_name: apk.file_name,
-        label: apk.label,
-        kind: apk.kind_name().to_string(),
-        size: apk.size,
+    Ok(resolved.map(|apk| {
+        let kind = apk.kind_name().to_string();
+        GitHubApkSource {
+            repo: format!("{owner}/{repo}"),
+            file_name: apk.file_name,
+            label: apk.label,
+            kind,
+            size: apk.size,
+        }
     }))
 }
 
