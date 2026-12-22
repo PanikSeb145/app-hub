@@ -102,8 +102,11 @@ wait_installed_version() {
 
 finish_installer() {
   local xml="$1"
-  tap_text "$xml" '^(Done|Fertig)$' || adb shell input keyevent KEYCODE_BACK
-  sleep 3
+  if [ -f "$xml" ] && tap_text "$xml" '^(Done|Fertig)$'; then
+    sleep 3
+  fi
+  # Falls der Installer schon geschlossen ist, nichts tun; restart_hub räumt auf.
+  return 0
 }
 
 # ANR-/Crash-Dialoge des langsamen Software-Emulators unterdrücken.
