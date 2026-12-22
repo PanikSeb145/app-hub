@@ -5,6 +5,8 @@ set -uo pipefail
 ART=release/artifacts
 PKG=de.panikseb.apphub
 
+# ANR-/Crash-Dialoge des langsamen Software-Emulators unterdrücken.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$ART/hub-smoke.apk"
 adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
@@ -69,21 +71,35 @@ adb shell "dumpsys activity activities | grep -i -E 'ResumedActivity|panikseb' |
 adb exec-out screencap -p >"$ART/hub-screen-top.png"
 dump_ui "$ART/window-dump-top.xml"
 
+echo "UI-Dump (oben) enthält Fitness App: $(grep -c 'Fitness App' "$ART/window-dump-top.xml" || true)"
+
 # Zum Bereich "Verbindungen" scrollen.
-for _ in 1 2 3; do
+for _ in 1 2; do
   adb shell input swipe 540 2000 540 500 300
   sleep 2
 done
 adb exec-out screencap -p >"$ART/hub-screen-connections.png"
 dump_ui "$ART/window-dump-connections.xml"
+echo "UI-Dump (Verbindungen) enthält Fitness App: $(grep -c 'Fitness App' "$ART/window-dump-connections.xml" || true)"
 
-adb logcat -d -s AppHub:I AndroidRuntime:E RustStdoutStderr:* >"$ART/logcat.txt" || true
+for _ in 1 2 3; do
+  adb shell input swipe 540 2000 540 500 300
+  sleep 2
+done
+adb exec-out screencap -p >"$ART/hub-screen-bottom.png"
+dump_ui "$ART/window-dump-bottom.xml"
+
+adb logcat -d -s AppHub:I AndroidRuntime:E >"$ART/logcat.txt" || true
 adb logcat -d | grep -i -E 'panikseb|AppHub' | tail -n 150 >"$ART/logcat-app.txt" || true
 echo "--- AppHub-Logcat ---"
 cat "$ART/logcat.txt"
 
-if ! grep -q 'scanDownloads:' "$ART/logcat.txt"; then
-  echo "FEHLER: Kein scanDownloads-Log gefunden"
+if ! grep -q 'scanDownloads: 2 APK(s), allFiles=true, install=true' "$ART/logcat.txt"; then
+  echo "FEHLER: Kein erfolgreicher scanDownloads-Log gefunden"
+  exit 1
+fi
+if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
+  echo "FEHLER: Hub-Prozess läuft nicht"
   exit 1
 fi
 echo "Smoke-Test OK: Hub gestartet und Downloads gescannt."
