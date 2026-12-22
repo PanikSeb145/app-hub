@@ -59,5 +59,8 @@ if (existsSync(cargoPath)) {
 const tag = app + "@" + version;
 execFileSync("git", ["add", ...changed], { stdio: "inherit" });
 execFileSync("git", ["commit", "-m", "release(" + app + "): " + version], { stdio: "inherit" });
-execFileSync("git", ["tag", tag], { stdio: "inherit" });
+// Annotiertes Tag, damit `git push --follow-tags` es mitnimmt.
+execFileSync("git", ["tag", "-a", tag, "-m", "release(" + app + "): " + version], {
+  stdio: "inherit",
+});
 console.log("Tag " + tag + " erstellt. Jetzt: git push --follow-tags");
