@@ -25,9 +25,10 @@ Einmalig einrichten:
 
 ## Icons
 
-Tauri braucht Icons zum Bundlen. Aus einem quadratischen Logo erzeugen:
+Tauri braucht Icons zum Bundlen. Die Icons liegen unter
+`apps/<app>/src-tauri/icons` und werden aus `apps/<app>/logo.png` erzeugt:
 
-    pnpm --filter @app-hub/hub tauri icon logo.png
+    pnpm --filter @app-hub/hub tauri icon apps/hub/logo.png
 
 ## Release einer App
 
@@ -36,13 +37,20 @@ Tauri braucht Icons zum Bundlen. Aus einem quadratischen Logo erzeugen:
 
 Die CI erkennt das Tag demo-dashboard@0.1.1, baut die App, veröffentlicht
 das GitHub Release, lädt die Artefakte hoch und aktualisiert
-release/manifest.json.
+release/manifest.json. Für `hub` baut sie zusätzlich im Android-Job eine
+signierte APK (siehe docs/ANDROID.md) und trägt deren URL als `androidUrl`
+ins Manifest ein.
+
+## Android
+
+Der Hub lässt sich als Android-App bauen (Tauri 2). Einrichtung, Signing und
+CI Job stehen in [docs/ANDROID.md](docs/ANDROID.md).
 
 ## Struktur
 
     apps/
-      hub/                Launcher und Update-Manager (Tauri)
-      demo-dashboard/     Beispiel-App
+      hub/                Launcher und Update-Manager (Tauri, Android-fähig)
+      demo-dashboard/     Beispiel-App (Vite + Tauri-Shell)
     packages/
       manifest-schema/    Zod-Schema für release/manifest.json
       updater-core/       Versionsvergleich, Update-Check, SHA-256

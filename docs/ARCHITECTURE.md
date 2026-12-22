@@ -24,7 +24,9 @@ release/manifest.json ist das zentrale Verzeichnis:
           "name": "Demo Dashboard",
           "version": "0.1.1",
           "channel": "stable",
-          "url": "https://github.com/PanikSeb145/app-hub/releases/download/demo-dashboard%400.1.1/demo-dashboard-0.1.1.zip",
+          "url": "https://github.com/PanikSeb145/app-hub/releases/download/demo-dashboard%400.1.1/demo-dashboard-0.1.1-setup.exe",
+          "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%400.2.0/hub-0.2.0.apk",
+          "androidSha256": "optional, 64 Hex-Zeichen",
           "sha256": "64 Hex-Zeichen",
           "notes": "Was sich geändert hat"
         }
@@ -41,6 +43,12 @@ release/manifest.json ist das zentrale Verzeichnis:
 6. Bei Match: Installer nach %APPDATA%/.../installers schreiben, still starten.
 7. installed.json aktualisieren.
 
+Auf Android (und nur dort) öffnet der Update-Button stattdessen
+`entry.androidUrl` über das opener-Plugin im System-Browser; Android übernimmt
+Download und Installation der APK. Apps ohne `androidUrl` sind auf Android
+nicht aktualisierbar und werden entsprechend markiert. Die eigene
+Hub-Version liest der Hub auf Android über `getVersion()`.
+
 ## Sicherheit
 
 - SHA-256 wird in Rust über die tatsächlich geladenen Bytes berechnet.
@@ -51,13 +59,17 @@ release/manifest.json ist das zentrale Verzeichnis:
 
 ## Release-Pipeline
 
-1. pnpm release <app> patch: Version in apps/<app>/package.json erhöhen,
+1. pnpm release <app> patch: Version in apps/<app>/package.json erhöhen
+   (inkl. src-tauri/tauri.conf.json und Cargo.toml, falls vorhanden),
    committen, Tag <app>@<version> setzen.
 2. git push --follow-tags löst .github/workflows/release.yml aus.
-3. CI baut Frontend und optional das Tauri-Bundle.
+3. CI baut Frontend und Tauri-Bundle (NSIS-Installer, MSI und portable EXE).
 4. scripts/update-manifest.mjs berechnet den Hash des Artefakts und
-   aktualisiert release/manifest.json.
-5. softprops/action-gh-release lädt die Artefakte am Tag hoch.
+   aktualisiert release/manifest.json. Für `hub` wird zusätzlich die
+   `androidUrl` auf die APK aus `.github/workflows/android.yml` gesetzt.
+5. softprops/action-gh-release lädt die Artefakte am Tag hoch
+   (`<app>-<version>-setup.exe`, `<app>-<version>-portable.exe`, bei hub
+   zusätzlich `hub-<version>.apk`).
 
 ## Roadmap
 

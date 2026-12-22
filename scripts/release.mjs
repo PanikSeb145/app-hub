@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const [app, bump = "patch"] = process.argv.slice(2);
@@ -24,11 +24,40 @@ if (!next) {
   process.exit(1);
 }
 
-pkg.version = next.join(".");
-writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+const version = next.join(".");
+const changed = [];
 
-const tag = app + "@" + pkg.version;
-execFileSync("git", ["add", pkgPath], { stdio: "inherit" });
-execFileSync("git", ["commit", "-m", "release(" + app + "): " + pkg.version], { stdio: "inherit" });
+pkg.version = version;
+writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+changed.push(pkgPath);
+
+// Tauri-Bundle, Installer und APK tragen die Version aus tauri.conf.json.
+const tauriConfPath = resolve("apps", app, "src-tauri", "tauri.conf.json");
+if (existsSync(tauriConfPath)) {
+  const conf = JSON.parse(readFileSync(tauriConfPath, "utf8"));
+  conf.version = version;
+  writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
+  changed.push(tauriConfPath);
+}
+
+// Auch die Crate-Version mitziehen, damit Cargo und Bundle zusammenpassen.
+const cargoPath = resolve("apps", app, "src-tauri", "Cargo.toml");
+if (existsSync(cargoPath)) {
+  const raw = readFileSync(cargoPath, "utf8");
+  const patched = raw.replace(
+    /(\[package\][\s\S]*?^version\s*=\s*")[^"]*(")/m,
+    "$1" + version + "$2",
+  );
+  if (patched === raw && !raw.includes('version = "' + version + '"')) {
+    console.error("Cargo.toml: [package]-Version nicht gefunden");
+    process.exit(1);
+  }
+  writeFileSync(cargoPath, patched);
+  changed.push(cargoPath);
+}
+
+const tag = app + "@" + version;
+execFileSync("git", ["add", ...changed], { stdio: "inherit" });
+execFileSync("git", ["commit", "-m", "release(" + app + "): " + version], { stdio: "inherit" });
 execFileSync("git", ["tag", tag], { stdio: "inherit" });
 console.log("Tag " + tag + " erstellt. Jetzt: git push --follow-tags");

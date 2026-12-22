@@ -1,6 +1,6 @@
 # Task 01 - Android-Support für den Hub
 
-- Status: offen
+- Status: Build + Signing in CI eingerichtet, Gerätetest offen
 - Issue: #1
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Android Studio
@@ -59,21 +59,21 @@ Umgebungsvariablen setzen: ANDROID_HOME, NDK_HOME, JAVA_HOME.
 
 ## Offene Arbeit
 
-1. Repo öffentlich schalten: Settings > General > Danger Zone > Change
-   visibility. Nur so kann der Hub das Manifest ohne Token laden. Alternativ:
-   separates öffentliches Repo nur für das Manifest.
-2. Workflows von ci/ nach .github/workflows/ verschieben. Entweder per
-   Web-UI oder mit einem Token, der den workflow-Scope hat. Der bisher
-   verwendete Token konnte das nicht.
-3. Icons erzeugen (Tauri braucht sie zum Bundlen):
-
-       pnpm --filter @app-hub/hub tauri icon logo.png
-
-4. Android bauen und auf Gerät oder Emulator testen.
-5. Signing-Keystore anlegen und in der CI hinterlegen.
-6. CI-Job für den APK-Build ergänzen.
-7. Optional: installierte Version auf Android erfassen (package_info).
-8. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
+1. ~~Repo öffentlich schalten~~ - erledigt (Repo ist public).
+2. ~~Workflows von ci/ nach .github/workflows/ verschieben~~ - erledigt.
+3. ~~Icons erzeugen~~ - erledigt (`apps/hub/logo.png` + `src-tauri/icons`).
+4. Android bauen und auf Gerät oder Emulator testen - APK wird in der CI
+   gebaut (siehe docs/ANDROID.md), Gerätetest steht noch aus.
+5. ~~Signing-Keystore anlegen und in der CI hinterlegen~~ - erledigt
+   (GitHub-Secrets ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS,
+   ANDROID_KEY_PASSWORD; lokale Kopie unter ~/.config/app-hub/).
+6. ~~CI-Job für den APK-Build ergänzen~~ - erledigt
+   (.github/workflows/android.yml, aus release.yml aufgerufen).
+7. ~~Installierte Version auf Android erfassen~~ - erledigt für den Hub
+   selbst über `getVersion()` (`@tauri-apps/api/app`).
+8. Manifest um `androidUrl` (und optional `androidSha256`) erweitert, damit
+   der Update-Button auf Android die APK-URL öffnet.
+9. Issue #1 aktualisieren und schließen, wenn alle Kriterien grün sind.
 
 ## Akzeptanzkriterien
 

@@ -1,6 +1,6 @@
 # Task 02 - Desktop-EXE und Installer
 
-- Status: offen
+- Status: umgesetzt im Release-Workflow (Build über GitHub Actions)
 - Erstellt: 2026-12-22
 - Gedacht für: einen Agenten auf einer Maschine mit Node, Rust und Windows Build Tools
 

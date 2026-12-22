@@ -3,7 +3,7 @@ import type { AppEntry, UpdateCandidate } from "@app-hub/updater-core";
 import { checkForUpdates, fetchManifest } from "@app-hub/updater-core";
 import { Badge, Button, Card } from "@app-hub/ui";
 import { CHANNEL_KEY, DEFAULT_MANIFEST_URL, MANIFEST_URL_KEY } from "./config";
-import { isTauri, platform } from "./platform";
+import { isAndroid, isTauri, platform } from "./platform";
 
 type Channel = "stable" | "beta";
 
@@ -85,7 +85,7 @@ export function App() {
         <div>
           <h1>App Hub</h1>
           <p className="subtitle">
-            {isTauri ? "Desktop-Modus" : "Browser-Vorschau"} ·{" "}
+            {isAndroid ? "Android-Modus" : isTauri ? "Desktop-Modus" : "Browser-Vorschau"} ·{" "}
             {pending > 0 ? pending + " Updates verfügbar" : "alles aktuell"}
           </p>
         </div>
@@ -120,14 +120,19 @@ export function App() {
         {candidates.map((candidate) => {
           const entry = candidate.entry;
           const value = progress[entry.id];
+          const androidMissing = isAndroid && !entry.androidUrl;
           return (
             <article className="app-card" key={entry.id}>
               <header>
                 <h3>{entry.name}</h3>
                 {candidate.updateAvailable ? (
-                  <Badge tone={candidate.installedVersion ? "warn" : "muted"}>
-                    {candidate.installedVersion ? "Update" : "nicht installiert"}
-                  </Badge>
+                  androidMissing ? (
+                    <Badge tone="muted">kein Android-Build</Badge>
+                  ) : (
+                    <Badge tone={candidate.installedVersion ? "warn" : "muted"}>
+                      {candidate.installedVersion ? "Update" : "nicht installiert"}
+                    </Badge>
+                  )
                 ) : (
                   <Badge tone="ok">aktuell</Badge>
                 )}
@@ -143,7 +148,7 @@ export function App() {
               ) : null}
               <Button
                 onClick={() => void update(entry)}
-                disabled={busyId !== null || !candidate.updateAvailable}
+                disabled={busyId !== null || !candidate.updateAvailable || androidMissing}
               >
                 {busyId === entry.id ? "Läuft ..." : "Aktualisieren"}
               </Button>

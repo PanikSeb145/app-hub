@@ -15,6 +15,12 @@ export const appEntrySchema = z.object({
     .string()
     .url()
     .refine((value) => value.startsWith("https://"), "Nur HTTPS erlaubt"),
+  androidUrl: z
+    .string()
+    .url()
+    .refine((value) => value.startsWith("https://"), "Nur HTTPS erlaubt")
+    .optional(),
+  androidSha256: z.string().length(64).optional(),
   sha256: z.string().length(64),
   signature: z.string().optional(),
   notes: z.string().optional(),

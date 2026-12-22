@@ -1,0 +1,78 @@
+name: android
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/hub/src-tauri -> target
+      - name: Abhängigkeiten
+        run: pnpm install --frozen-lockfile
+      - name: Version und NDK ermitteln
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "APP_VERSION=${GITHUB_REF_NAME#hub@}" >> "$GITHUB_ENV"
+          else
+            echo "APP_VERSION=$(node -p "require('./apps/hub/package.json').version")" >> "$GITHUB_ENV"
+          fi
+          echo "NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -n1)" >> "$GITHUB_ENV"
+      - name: Android-Projekt erzeugen und Signing konfigurieren
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEY_BASE64" ]; then
+            echo "::error::GitHub-Secret ANDROID_KEY_BASE64 fehlt (Upload-Keystore, siehe docs/ANDROID.md)."
+            exit 1
+          fi
+          echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          pnpm --filter @app-hub/hub tauri android init --ci --skip-targets-install
+          {
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "password=$ANDROID_KEY_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+          } > apps/hub/src-tauri/gen/android/keystore.properties
+          node scripts/android-signing.mjs apps/hub/src-tauri/gen/android/app/build.gradle.kts
+      - name: APK bauen
+        run: pnpm --filter @app-hub/hub tauri android build --apk --target aarch64 --ci
+      - name: APK sammeln
+        run: |
+          mkdir -p release/artifacts
+          APK=$(find apps/hub/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::Keine APK gefunden."
+            exit 1
+          fi
+          cp "$APK" "release/artifacts/hub-$APP_VERSION.apk"
+          ls -lh release/artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hub-apk
+          path: release/artifacts/hub-*.apk
+      - name: Release-Asset hochladen
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/artifacts/hub-*.apk
