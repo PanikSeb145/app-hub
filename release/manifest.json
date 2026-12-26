@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T02:05:00.000Z",
+  "generatedAt": "2026-12-26T01:29:01.174Z",
   "apps": [
     {
       "id": "demo-dashboard",
@@ -14,12 +14,12 @@
     {
       "id": "hub",
       "name": "App Hub",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "channel": "stable",
-      "url": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.0.1/hub-1.0.1-setup.exe",
-      "sha256": "80ba5143cebf6d5001bcabe6fe0851045e7d5c5fa55d7ce8b6c90d8e17e05f27",
+      "url": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.1.0/hub-1.1.0-setup.exe",
+      "sha256": "6336450b3b04fee161a6cf19c6e3ca86a58876713aee3c6452d3d277e096fa0c",
       "notes": "Automatisch veröffentlicht.",
-      "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.0.1/hub-1.0.1.apk"
+      "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.1.0/hub-1.1.0.apk"
     }
   ],
   "connections": [
