@@ -128,6 +128,40 @@ export async function pollGitHubDeviceLogin(
   return invoke<GitHubDevicePoll>("github_poll_device_login", { clientId, deviceCode });
 }
 
+// Schickt den GitHub-Gerätecode als System-Benachrichtigung, damit er beim
+// Wechsel in den Browser (z. B. auf Android) nicht verloren geht.
+export async function notifyGitHubDeviceCode(
+  userCode: string,
+  verificationUri: string,
+): Promise<void> {
+  if (!isTauri) {
+    return;
+  }
+  const { Importance, Visibility, createChannel, isPermissionGranted, requestPermission, sendNotification } =
+    await import("@tauri-apps/plugin-notification");
+  let granted = await isPermissionGranted();
+  if (!granted) {
+    granted = (await requestPermission()) === "granted";
+  }
+  if (!granted) {
+    throw new Error("Benachrichtigungen sind auf diesem Gerät nicht erlaubt.");
+  }
+  if (isAndroid) {
+    await createChannel({
+      id: "github-login",
+      name: "GitHub-Anmeldung",
+      description: "Gerätecode für die Anmeldung bei GitHub",
+      importance: Importance.High,
+      visibility: Visibility.Private,
+    });
+  }
+  sendNotification({
+    title: "GitHub-Anmeldung – App Hub",
+    body: "Code " + userCode + " auf " + verificationUri + " eingeben und bestätigen.",
+    channelId: isAndroid ? "github-login" : undefined,
+  });
+}
+
 export async function logoutGitHub(): Promise<GitHubAuthStatus> {
   if (!isTauri) {
     return { loggedIn: false, login: "", name: null, avatarUrl: null };

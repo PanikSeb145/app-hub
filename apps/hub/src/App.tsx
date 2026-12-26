@@ -17,6 +17,7 @@ import {
   isTauri,
   launchAndroidApp,
   logoutGitHub,
+  notifyGitHubDeviceCode,
   openAndroidSettings,
   openExternal,
   platform,
@@ -359,6 +360,14 @@ export function App() {
       appendLog(
         "GitHub-Code " + device.userCode + " auf " + device.verificationUri + " eingeben.",
       );
+      try {
+        await notifyGitHubDeviceCode(device.userCode, device.verificationUri);
+      } catch (error) {
+        appendLog(
+          "Benachrichtigung mit dem GitHub-Code fehlgeschlagen: " +
+            (error instanceof Error ? error.message : String(error)),
+        );
+      }
       try {
         await openExternal(device.verificationUri);
       } catch (error) {

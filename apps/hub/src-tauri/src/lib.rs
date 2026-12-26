@@ -167,6 +167,7 @@ fn rollback_app(app: AppHandle, app_id: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(apk_downloads::init())
         .invoke_handler(tauri::generate_handler![
             get_installed_apps,

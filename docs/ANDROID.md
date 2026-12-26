@@ -141,8 +141,11 @@ Im Abschnitt „Verbindungen“ kann man sich per GitHub-Gerätecode-Flow
 (OAuth Device Flow) anmelden. Der Hub braucht dafür nur den Scope `repo`, also
 Zugriff auf die eigenen (auch privaten) Repositories:
 
-1. „Mit GitHub anmelden“ antippen. Der Hub zeigt einen Code wie `ABCD-1234`
-   und öffnet `https://github.com/login/device` im Browser.
+1. „Mit GitHub anmelden“ antippen. Der Hub zeigt einen Code wie `ABCD-1234`,
+   schickt ihn zusätzlich als System-Benachrichtigung (damit er beim Wechsel in
+   den Browser nicht verloren geht; Android fragt beim ersten Mal nach der
+   Benachrichtigungs-Erlaubnis) und öffnet `https://github.com/login/device`
+   im Browser.
 2. Code auf GitHub eingeben, Anmeldung bestätigen und zum Hub zurückkehren.
 3. Der Hub fragt den Status automatisch ab und zeigt danach `@Benutzername`.
 
