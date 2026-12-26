@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Standard-Rechte fuer das Opencode-Dashboard-Fenster",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

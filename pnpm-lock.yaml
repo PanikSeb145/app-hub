@@ -89,6 +89,15 @@ importers:
         specifier: ^5.4.10
         version: 5.4.21
 
+  apps/opencode-dashboard:
+    devDependencies:
+      '@tauri-apps/cli':
+        specifier: ^2.1.0
+        version: 2.13.1
+      vite:
+        specifier: ^5.4.10
+        version: 5.4.21
+
   packages/manifest-schema:
     dependencies:
       zod:

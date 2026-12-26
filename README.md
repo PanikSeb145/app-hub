@@ -32,7 +32,9 @@ Ecken).
 
 - `hub`, `demo-dashboard`: Tauri-Sets unter `apps/<app>/src-tauri/icons`
   (Desktop, iOS, Android)
-- `fitness-app`, `opencode-dashboard`: generierte Sets unter `apps/<app>/icons`
+- `opencode-dashboard`: Windows-Tauri-Set unter `apps/opencode-dashboard/src-tauri/icons`,
+  generierte Sets unter `apps/opencode-dashboard/icons`
+- `fitness-app`: generierte Sets unter `apps/fitness-app/icons`
 - Android-Adaptive: schwarzer Hintergrund, weißes Foreground/Monochrome, Motiv
   innerhalb der Safe Area
 
@@ -64,7 +66,7 @@ Der Hub lässt sich als Android-App bauen (Tauri 2). Einrichtung, Signing und
 CI Job stehen in [docs/ANDROID.md](docs/ANDROID.md).
 
 Im Manifest listet der optionale Block `connections` weitere Repos (z. B.
-fitness-app, Android-Dashboard und Kalender). Auf Android scannt der Hub den Ordner
+fitness-app und Kalender). Auf Android scannt der Hub den Ordner
 Downloads nach passenden APKs und aktualisiert oder startet die Apps nur auf
 Basis dieser gefundenen APK; auf dem Desktop bleiben es reine Repo-Links.
 
@@ -78,6 +80,7 @@ im Repo und lädt sie auf Knopfdruck nach Downloads. Details stehen in
     apps/
       hub/                Launcher und Update-Manager (Tauri, Android-fähig)
       demo-dashboard/     Beispiel-App (Vite + Tauri-Shell)
+      opencode-dashboard/ Opencode Dashboard für Windows (Tauri-Shell) + Android-APK
     packages/
       manifest-schema/    Zod-Schema für release/manifest.json
       updater-core/       Versionsvergleich, Update-Check, SHA-256

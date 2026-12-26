@@ -15,10 +15,11 @@ const url = option("url");
 const file = option("file");
 const androidUrl = option("android-url");
 const androidFile = option("android-file");
+const androidPackage = option("android-package");
 
 if (!app || !version || !url || !file) {
   console.error(
-    "Nutzung: node scripts/update-manifest.mjs --app <id> --version <x.y.z> --url <https-url> --file <pfad> [--name <anzeigename>] [--android-url <https-url>] [--android-file <pfad>] [--notes <text>]",
+    "Nutzung: node scripts/update-manifest.mjs --app <id> --version <x.y.z> --url <https-url> --file <pfad> [--name <anzeigename>] [--android-url <https-url>] [--android-file <pfad>] [--android-package <paketname>] [--notes <text>]",
   );
   process.exit(1);
 }
@@ -52,6 +53,9 @@ const entry = {
 };
 if (androidUrl) {
   entry.androidUrl = androidUrl;
+}
+if (androidPackage) {
+  entry.androidPackage = androidPackage;
 }
 if (androidFile) {
   entry.androidSha256 = createHash("sha256").update(readFileSync(androidFile)).digest("hex");

@@ -78,6 +78,19 @@ jobs:
           if ($env:APP_NAME -eq "hub") {
             $manifestArgs += @("--android-url", "$releaseUrl/hub-$env:APP_VERSION.apk")
           }
+          if ($env:APP_NAME -eq "opencode-dashboard") {
+            $apkSource = "apps/opencode-dashboard/android/Opencode-Dashboard.apk"
+            if (-not (Test-Path $apkSource)) {
+              throw "Android-APK fuer opencode-dashboard fehlt: $apkSource"
+            }
+            $apkName = "$env:APP_NAME-$env:APP_VERSION.apk"
+            Copy-Item $apkSource (Join-Path $outDir $apkName) -Force
+            $manifestArgs += @(
+              "--android-url", "$releaseUrl/$apkName",
+              "--android-file", (Join-Path $outDir $apkName),
+              "--android-package", "com.opencode.dashboard"
+            )
+          }
           node @manifestArgs
           if ($LASTEXITCODE -ne 0) { throw "Manifest konnte nicht aktualisiert werden." }
 

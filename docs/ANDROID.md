@@ -106,12 +106,6 @@ Verbindungen sind Apps aus anderen (auch privaten) Repos, die kein
         "androidPackage": "de.gruber.fitnessapp"
       },
       {
-        "id": "opencode-dashboard",
-        "name": "Opencode Dashboard",
-        "repoUrl": "https://github.com/PanikSeb145/Android-Dashboard",
-        "androidPackage": "com.opencode.dashboard"
-      },
-      {
         "id": "kalender",
         "name": "Kalender",
         "repoUrl": "https://github.com/PanikSeb145/KalenderV1.0",

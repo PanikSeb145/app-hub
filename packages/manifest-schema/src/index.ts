@@ -21,6 +21,7 @@ export const appEntrySchema = z.object({
     .refine((value) => value.startsWith("https://"), "Nur HTTPS erlaubt")
     .optional(),
   androidSha256: z.string().length(64).optional(),
+  androidPackage: z.string().min(1).optional(),
   sha256: z.string().length(64),
   signature: z.string().optional(),
   notes: z.string().optional(),

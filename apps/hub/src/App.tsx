@@ -40,7 +40,12 @@ type Channel = "stable" | "beta";
 // Bekannte Android-Paketnamen für Apps aus dem Manifest (für APKs in Downloads).
 const ANDROID_PACKAGE_BY_APP: Record<string, string> = {
   hub: "de.panikseb.apphub",
+  "opencode-dashboard": "com.opencode.dashboard",
 };
+
+function androidPackageFor(entry: { id: string; androidPackage?: string }): string | undefined {
+  return entry.androidPackage ?? ANDROID_PACKAGE_BY_APP[entry.id];
+}
 
 export function App() {
   const [manifestUrl, setManifestUrl] = useState(
@@ -52,7 +57,7 @@ export function App() {
   const [candidates, setCandidates] = useState<UpdateCandidate[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [scan, setScan] = useState<AndroidScanResult | null>(null);
-  const [connectionInstalled, setConnectionInstalled] = useState<
+  const [androidInstalled, setAndroidInstalled] = useState<
     Record<string, AndroidInstalledVersion>
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -69,7 +74,7 @@ export function App() {
   }, []);
 
   const refreshAndroid = useCallback(
-    async (list: Connection[]) => {
+    async (list: { id: string; androidPackage?: string }[]) => {
       if (!isAndroid) {
         return;
       }
@@ -83,7 +88,7 @@ export function App() {
             return [item.id, info] as const;
           }),
         );
-        setConnectionInstalled(Object.fromEntries(entries));
+        setAndroidInstalled(Object.fromEntries(entries));
         appendLog(
           "Downloads geprüft: " +
             result.apks.length +
@@ -151,7 +156,14 @@ export function App() {
       setCandidates(checkForUpdates(manifest, installed, channel));
       setConnections(manifest.connections);
       appendLog("Manifest geladen: " + manifest.apps.length + " Apps.");
-      await refreshAndroid(manifest.connections);
+      const androidTargets = [
+        ...manifest.connections,
+        ...manifest.apps.map((entry) => ({
+          id: entry.id,
+          androidPackage: androidPackageFor(entry),
+        })),
+      ];
+      await refreshAndroid(androidTargets);
       await refreshGitHub(manifest.connections);
     } catch (error) {
       appendLog("Fehler: " + (error instanceof Error ? error.message : String(error)));
@@ -255,10 +267,20 @@ export function App() {
 
   const updatable = useMemo(
     () =>
-      candidates.filter(
-        (candidate) => candidate.updateAvailable && !(isAndroid && !candidate.entry.androidUrl),
-      ),
-    [candidates],
+      candidates.filter((candidate) => {
+        if (isAndroid && !candidate.entry.androidUrl) {
+          return false;
+        }
+        if (isAndroid) {
+          const pkg = androidPackageFor(candidate.entry);
+          const info = pkg ? androidInstalled[candidate.entry.id] : undefined;
+          if (info?.installed) {
+            return isNewer(candidate.entry.version, info.versionName);
+          }
+        }
+        return candidate.updateAvailable;
+      }),
+    [candidates, isAndroid, androidInstalled],
   );
   const pending = updatable.length;
 
@@ -478,21 +500,30 @@ export function App() {
           const entry = candidate.entry;
           const value = progress[entry.id];
           const androidMissing = isAndroid && !entry.androidUrl;
-          const apkPackage = isAndroid ? ANDROID_PACKAGE_BY_APP[entry.id] : undefined;
+          const apkPackage = isAndroid ? androidPackageFor(entry) : undefined;
+          const androidInfo = apkPackage ? androidInstalled[entry.id] : undefined;
+          const installedVersion =
+            isAndroid && androidInfo?.installed
+              ? androidInfo.versionName
+              : candidate.installedVersion;
+          const updateAvailable =
+            isAndroid && androidInfo?.installed
+              ? isNewer(entry.version, androidInfo.versionName)
+              : candidate.updateAvailable;
           const apk = apkPackage ? newestApk(apkPackage) : null;
           const apkNewer =
             apk !== null &&
-            (candidate.installedVersion === null || isNewer(apk.versionName, candidate.installedVersion));
+            (installedVersion === null || isNewer(apk.versionName, installedVersion));
           return (
             <article className="app-card" key={entry.id}>
               <header>
                 <h3>{entry.name}</h3>
-                {candidate.updateAvailable ? (
+                {updateAvailable ? (
                   androidMissing ? (
                     <Badge tone="muted">kein Android-Build</Badge>
                   ) : (
-                    <Badge tone={candidate.installedVersion ? "warn" : "muted"}>
-                      {candidate.installedVersion ? "Update" : "nicht installiert"}
+                    <Badge tone={installedVersion ? "warn" : "muted"}>
+                      {installedVersion ? "Update" : "nicht installiert"}
                     </Badge>
                   )
                 ) : (
@@ -500,7 +531,7 @@ export function App() {
                 )}
               </header>
               <p className="version">
-                {candidate.installedVersion ?? "–"} → {entry.version}
+                {installedVersion ?? "–"} → {entry.version}
               </p>
               {entry.notes ? <p className="notes">{entry.notes}</p> : null}
               {apk && apkNewer ? (
@@ -515,10 +546,26 @@ export function App() {
               ) : null}
               <Button
                 onClick={() => void update(entry)}
-                disabled={busyId !== null || !candidate.updateAvailable || androidMissing}
+                disabled={busyId !== null || !updateAvailable || androidMissing}
               >
                 {busyId === entry.id ? "Läuft ..." : "Aktualisieren"}
               </Button>
+              {isAndroid && installedVersion && apkPackage ? (
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    void launchApp({
+                      id: entry.id,
+                      name: entry.name,
+                      repoUrl: entry.url,
+                      androidPackage: apkPackage,
+                    })
+                  }
+                  disabled={busyId !== null}
+                >
+                  Starten
+                </Button>
+              ) : null}
               {apk && apkNewer ? (
                 <Button
                   variant="ghost"
@@ -607,7 +654,7 @@ export function App() {
           </div>
           <div className="app-grid">
             {connections.map((connection) => {
-              const installed = connectionInstalled[connection.id];
+              const installed = androidInstalled[connection.id];
               const apk = isAndroid ? newestApk(connection.androidPackage) : null;
               const newer = apk !== null && isNewerApk(apk, installed);
               const isInstalled = installed?.installed ?? false;

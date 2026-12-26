@@ -9,6 +9,7 @@
   "scripts": {
     "dev:hub": "pnpm --filter @app-hub/hub dev",
     "dev:demo": "pnpm --filter @app-hub/demo-dashboard dev",
+    "dev:dashboard": "pnpm --filter @app-hub/opencode-dashboard dev",
     "build:all": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "release": "node scripts/release.mjs",

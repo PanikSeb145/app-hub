@@ -31,13 +31,6 @@
       "androidPackage": "de.gruber.fitnessapp"
     },
     {
-      "id": "opencode-dashboard",
-      "name": "Opencode Dashboard",
-      "description": "Schlankes Android-Dashboard für den OpenCode-Server.",
-      "repoUrl": "https://github.com/PanikSeb145/Android-Dashboard",
-      "androidPackage": "com.opencode.dashboard"
-    },
-    {
       "id": "kalender",
       "name": "Kalender",
       "description": "Offline-Kalender für Android (mehrbenutzerfähig) mit Windows-Admin-Konsole.",
