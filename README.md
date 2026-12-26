@@ -47,7 +47,7 @@ Ein Tauri-Set lässt sich aus dem Master zum Beispiel so neu erzeugen:
 | `hub` (App Hub) | Zentraler Knoten mit vier verbundenen App-Punkten |
 | `demo-dashboard` | Panel mit Balkendiagramm |
 | `fitness-app` | Hantel |
-| `opencode-dashboard` | Terminal-Panel mit `>_` |
+| `opencode-dashboard` | Terminal-Panel mit `>` und drei aufsteigenden Mint-Balken |
 
 ## Release einer App
 
