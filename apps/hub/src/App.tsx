@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppEntry, Connection, UpdateCandidate } from "@app-hub/updater-core";
 import { checkForUpdates, compareVersions, fetchManifest, isNewer } from "@app-hub/updater-core";
 import { Badge, Button, Card } from "@app-hub/ui";
@@ -125,11 +125,14 @@ export function App() {
   const [githubApks, setGithubApks] = useState<Record<string, GitHubApkSource | null>>({});
   const [githubStarting, setGithubStarting] = useState(false);
   const [githubChecking, setGithubChecking] = useState(false);
+  const [githubError, setGithubError] = useState<string | null>(null);
 
   const appendLogRef = useRef<(line: string) => void>(() => {});
   const refreshRef = useRef<() => Promise<void>>(async () => {});
   const githubDeviceRef = useRef<StoredDeviceFlow | null>(githubDevice);
-  const pollInFlightRef = useRef(false);
+  const pollInFlightCodeRef = useRef<string | null>(null);
+  const pollWantedRef = useRef(false);
+  const pollScheduleRef = useRef<(ms: number) => void>(() => {});
 
   const appendLog = useCallback((line: string) => {
     const stamp = new Date().toLocaleTimeString();
@@ -186,6 +189,7 @@ export function App() {
       setGithubAuth(auth);
       if (auth.loggedIn) {
         updateGithubDevice(null);
+        setGithubError(null);
       }
       if (!auth.loggedIn) {
         setGithubApks({});
@@ -277,13 +281,15 @@ export function App() {
   // App-Pause/Rückkehr aus dem Browser oder nach einem WebView-Neustart weiterläuft.
   useEffect(() => {
     if (!githubDevice) {
+      pollWantedRef.current = false;
       return;
     }
     let cancelled = false;
     let timer: number | undefined;
+    pollWantedRef.current = true;
 
     const schedule = (ms: number) => {
-      if (cancelled) {
+      if (cancelled || !pollWantedRef.current) {
         return;
       }
       if (timer !== undefined) {
@@ -293,33 +299,41 @@ export function App() {
         void poll("timer");
       }, ms);
     };
+    pollScheduleRef.current = schedule;
 
     const poll = async (reason: "timer" | "resume" | "manual" | "start") => {
-      if (cancelled || pollInFlightRef.current) {
-        return;
-      }
       const current = githubDeviceRef.current;
-      if (!current) {
+      if (!current || !pollWantedRef.current) {
         return;
       }
+      if (pollInFlightCodeRef.current === current.deviceCode) {
+        // Gleiches Flow-Polling läuft bereits (z. B. alter Effekt/StrictMode).
+        // Dessen finally stößt per pollScheduleRef einen Folge-Poll an.
+        return;
+      }
+
       const remainingMs = (current.expiresIn + 30) * 1000 - (Date.now() - current.startedAt);
       if (remainingMs <= 0) {
         updateGithubDevice(null);
-        appendLogRef.current("GitHub-Code abgelaufen – bitte neu starten.");
+        const msg = "Der GitHub-Code ist abgelaufen. Bitte neu starten.";
+        setGithubError(msg);
+        appendLogRef.current("GitHub-Anmeldung: " + msg);
         return;
       }
 
-      pollInFlightRef.current = true;
+      pollInFlightCodeRef.current = current.deviceCode;
       if (reason !== "timer") {
         setGithubChecking(true);
       }
+      let nextDelayMs: number | null = null;
       try {
         const result = await pollGitHubDeviceLogin(GITHUB_OAUTH_CLIENT_ID, current.deviceCode);
-        if (cancelled) {
+        if (githubDeviceRef.current?.deviceCode !== current.deviceCode) {
           return;
         }
         if (result.status === "authorized" && result.auth) {
           updateGithubDevice(null);
+          setGithubError(null);
           setGithubAuth(result.auth);
           appendLogRef.current("Mit GitHub angemeldet als @" + result.auth.login + ".");
           await refreshRef.current();
@@ -328,18 +342,19 @@ export function App() {
         if (result.status === "slow_down") {
           const next: StoredDeviceFlow = { ...current, interval: Math.max(current.interval + 5, 10) };
           updateGithubDevice(next);
-          schedule(next.interval * 1000 + 500);
+          nextDelayMs = next.interval * 1000 + 500;
           return;
         }
         // authorization_pending
-        schedule(Math.max(5, githubDeviceRef.current?.interval ?? current.interval) * 1000 + 500);
+        nextDelayMs = Math.max(5, githubDeviceRef.current?.interval ?? current.interval) * 1000 + 500;
       } catch (error) {
-        if (cancelled) {
+        if (githubDeviceRef.current?.deviceCode !== current.deviceCode) {
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
         if (isTerminalDeviceFlowError(message)) {
           updateGithubDevice(null);
+          setGithubError(message);
           appendLogRef.current("GitHub-Anmeldung: " + message);
           return;
         }
@@ -349,11 +364,19 @@ export function App() {
             "): " +
             message,
         );
-        schedule(Math.max(8, githubDeviceRef.current?.interval ?? current.interval) * 1000);
+        nextDelayMs = Math.max(8, githubDeviceRef.current?.interval ?? current.interval) * 1000;
       } finally {
-        pollInFlightRef.current = false;
+        if (pollInFlightCodeRef.current === current.deviceCode) {
+          pollInFlightCodeRef.current = null;
+        }
         if (!cancelled) {
           setGithubChecking(false);
+        }
+        // Aktiven Flow immer weiter pollen: wenn dieser Effekt alt/abgebrochen ist,
+        // übernimmt der aktuelle Effekt-Timer über pollScheduleRef.
+        if (pollWantedRef.current && githubDeviceRef.current?.deviceCode === current.deviceCode) {
+          const delay = nextDelayMs ?? Math.max(5, githubDeviceRef.current?.interval ?? 5) * 1000 + 500;
+          pollScheduleRef.current(delay);
         }
       }
     };
@@ -370,6 +393,7 @@ export function App() {
 
     return () => {
       cancelled = true;
+      pollWantedRef.current = false;
       if (timer !== undefined) {
         window.clearTimeout(timer);
       }
@@ -488,6 +512,7 @@ export function App() {
 
   async function startGitHubLogin() {
     setGithubStarting(true);
+    setGithubError(null);
     try {
       const device = await startGitHubDeviceLogin(GITHUB_OAUTH_CLIENT_ID);
       updateGithubDevice({ ...device, startedAt: Date.now() });
@@ -511,9 +536,9 @@ export function App() {
         );
       }
     } catch (error) {
-      appendLog(
-        "GitHub-Anmeldung: " + (error instanceof Error ? error.message : String(error)),
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      setGithubError(message);
+      appendLog("GitHub-Anmeldung: " + message);
     } finally {
       setGithubStarting(false);
     }
@@ -539,6 +564,7 @@ export function App() {
       setGithubAuth(auth);
       setGithubApks({});
       updateGithubDevice(null);
+      setGithubError(null);
       appendLog("Von GitHub abgemeldet.");
     } catch (error) {
       appendLog(
@@ -549,6 +575,7 @@ export function App() {
 
   async function cancelGitHubLogin() {
     updateGithubDevice(null);
+    setGithubError(null);
     appendLog("GitHub-Anmeldung abgebrochen.");
   }
 
@@ -561,6 +588,7 @@ export function App() {
       setGithubAuth(auth);
       if (auth.loggedIn) {
         updateGithubDevice(null);
+        setGithubError(null);
         appendLog("Mit GitHub angemeldet als @" + auth.login + ".");
         await refresh();
         return;
@@ -573,6 +601,7 @@ export function App() {
         );
         if (result.status === "authorized" && result.auth) {
           updateGithubDevice(null);
+          setGithubError(null);
           setGithubAuth(result.auth);
           appendLog("Mit GitHub angemeldet als @" + result.auth.login + ".");
           await refresh();
@@ -592,6 +621,7 @@ export function App() {
       const message = error instanceof Error ? error.message : String(error);
       if (isTerminalDeviceFlowError(message)) {
         updateGithubDevice(null);
+        setGithubError(message);
       }
       appendLog("GitHub-Status: " + message);
     } finally {
@@ -761,13 +791,35 @@ export function App() {
               <>
                 <div className="github-state">
                   <span className="state-title">
-                    <span className="status-dot" aria-hidden="true" />
-                    Nicht angemeldet
+                    <span className={"status-dot" + (githubError ? " is-error" : "")} aria-hidden="true" />
+                    {githubError ? "Anmeldung fehlgeschlagen" : "Nicht angemeldet"}
                   </span>
                   <span className="notes">
-                    Mit GitHub anmelden, um private Repos und CI-Artefakte zu erreichen.
+                    {githubError
+                      ? githubError
+                      : "Mit GitHub anmelden, um private Repos und CI-Artefakte zu erreichen."}
                   </span>
                 </div>
+                {githubError ? (
+                  <div className="notice notice-error" role="alert">
+                    <div className="notice-icon" aria-hidden="true">!</div>
+                    <div className="notice-body">
+                      <div className="notice-row">
+                        <span>{githubError}</span>
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            setGithubError(null);
+                            void startGitHubLogin();
+                          }}
+                          disabled={githubStarting || busyId !== null}
+                        >
+                          Erneut versuchen
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 <div className="card-actions">
                   <Button
                     onClick={() => void startGitHubLogin()}

@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   color-scheme: dark;
   --bg: #090c14;
   --bg-deep: #05070d;
@@ -774,6 +774,22 @@ button {
   flex: 0 0 auto;
 }
 
+
+.status-dot.is-error {
+  background: var(--danger);
+  box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.14);
+}
+
+.notice-error {
+  border-color: rgba(251, 113, 133, 0.3);
+  background: rgba(251, 113, 133, 0.08);
+}
+
+.notice-error .notice-icon {
+  color: #fda4af;
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.2);
+}
 /* Log */
 .log {
   max-height: 260px;
