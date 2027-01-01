@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T01:51:40.019Z",
+  "generatedAt": "2027-01-01T16:57:12.526Z",
   "apps": [
     {
       "id": "demo-dashboard",
@@ -14,12 +14,12 @@
     {
       "id": "hub",
       "name": "App Hub",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "channel": "stable",
-      "url": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.2.0/hub-1.2.0-setup.exe",
-      "sha256": "14eebf21f0d260a2c2772c94600f09ff03ed082d4622403420eb3e5aa80bfa81",
+      "url": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.3.0/hub-1.3.0-setup.exe",
+      "sha256": "fd5a0c321faee64ac80676f294fb1e1b5a3cf9a2f33e1658ffdcaf993e1ba030",
       "notes": "Automatisch veröffentlicht.",
-      "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.2.0/hub-1.2.0.apk"
+      "androidUrl": "https://github.com/PanikSeb145/app-hub/releases/download/hub%401.3.0/hub-1.3.0.apk"
     },
     {
       "id": "opencode-dashboard",
