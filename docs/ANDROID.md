@@ -147,7 +147,9 @@ Zugriff auf die eigenen (auch privaten) Repositories:
    Benachrichtigungs-Erlaubnis) und öffnet `https://github.com/login/device`
    im Browser.
 2. Code auf GitHub eingeben, Anmeldung bestätigen und zum Hub zurückkehren.
-3. Der Hub fragt den Status automatisch ab und zeigt danach `@Benutzername`.
+3. Der Hub fragt den Status automatisch ab (auch nach App-Pause, Browser-Wechsel
+   oder einem Neustart der App) und zeigt danach `@Benutzername`. Falls
+   nötig, lässt sich der Status manuell über „Status prüfen“ aktualisieren.
 
 Danach ermittelt der Hub pro Verbindung die neueste passende APK:
 

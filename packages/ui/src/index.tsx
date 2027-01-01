@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 
 export interface ButtonProps {
   children: ReactNode;
@@ -33,16 +33,18 @@ export interface CardProps {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  className?: string;
 }
 
 export function Card(props: CardProps) {
+  const className = props.className ? "card " + props.className : "card";
   return (
-    <section className="card">
+    <section className={className}>
       <header className="card-header">
         <h2>{props.title}</h2>
         {props.actions}
       </header>
-      {props.children}
+      <div className="card-body">{props.children}</div>
     </section>
   );
 }
